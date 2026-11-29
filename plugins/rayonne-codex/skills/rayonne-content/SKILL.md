@@ -47,11 +47,15 @@ sinon demande lequel).
    `argument_index` pour changer d'argument de vente sans tout réécrire,
    `rayonne_brand_card` si `content_jsonb.media` est vide (gratuit, pas
    d'appel LLM), `rayonne_approve_content` pour valider, `rayonne_reject_content`
-   sinon. Sur LinkedIn (profil ou page) et Hashnode, la validation se fait
-   dans l'application Rayonne : leurs conditions interdisent la publication
+   sinon. Sur LinkedIn (profil ou page) et Hashnode, chaque post est validé
+   par le fondateur : leurs conditions interdisent la publication
    automatisée, `rayonne_approve_content` y répond `409
-   founder_approval_required` — dis à l'utilisateur de valider le post sur
-   sa fiche, dans l'application.
+   founder_approval_required`. Même refus pour un texte que la boucle n'a
+   pas levé (`human_review_required`), une page de comparaison ou une vidéo
+   du plan. Montre alors le contenu (et les raisons du refus) à
+   l'utilisateur : s'il te demande de valider CE contenu, repasse
+   `rayonne_approve_content` avec `founder_confirmed=true` — un contenu à
+   la fois, jamais par défaut. Sinon il le valide dans l'application.
 
 N'approuve jamais de ta propre initiative — c'est la boucle humaine, elle
 n'a de valeur que si un humain la ferme.
