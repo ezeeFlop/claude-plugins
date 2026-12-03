@@ -260,6 +260,29 @@
       "version": "1.1.0",
       "source": "./plugins/keyseal",
       "homepage": "https://keyseal.io"
+    },
+    {
+      "name": "neodicta",
+      "displayName": "NeoDicta",
+      "description": "NeoDicta by Sponge Theory — lets Claude Code read the meetings you recorded with NeoDicta on this Mac: list them, read their transcripts, search what was said, list the people you named. Read-only, local, off until you turn it on in NeoDicta; it never gives out audio or voice prints. What Claude reads is sent to Anthropic by Claude, not by NeoDicta. Requires NeoDicta 0.14.0 or later in /Applications.",
+      "author": {
+        "name": "Sponge Theory",
+        "email": "contact@sponge-theory.ai",
+        "url": "https://neodicta.sponge-theory.ai"
+      },
+      "category": "productivity",
+      "version": "1.0.0",
+      "keywords": [
+        "meetings",
+        "transcripts",
+        "dictation",
+        "local",
+        "mcp",
+        "neodicta",
+        "sponge-theory"
+      ],
+      "source": "./plugins/neodicta",
+      "homepage": "https://neodicta.sponge-theory.ai"
     }
   ]
 }

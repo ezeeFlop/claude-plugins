@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "neodicta": {
+      "command": "/bin/sh",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/launch-neodicta-mcp.sh"]
+    }
+  }
+}
