@@ -128,6 +128,12 @@ TOOLS = {
                 "action": action,
                 "product_slug": SLUG,
                 "version": TEXT,
+                "released_on": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "[0-9]{4}-[0-9]{2}-[0-9]{2}",
+                    "description": "Original UTC publication day, YYYY-MM-DD. Omit to keep the draft date or let Keyseal date it on publication.",
+                },
                 "update_major": major,
                 "notes": {"type": "string"},
                 "publish": FLAG,
@@ -224,7 +230,7 @@ def dispatch(message):
         result = {
             "protocolVersion": protocol if protocol in versions else versions[0],
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "keyseal-publisher", "version": "1.1.0"},
+            "serverInfo": {"name": "keyseal-publisher", "version": "1.2.0"},
         }
     elif method == "ping":
         result = {}

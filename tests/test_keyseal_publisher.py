@@ -208,6 +208,7 @@ class PublisherTest(unittest.TestCase):
             )
             for changed in (
                 {"update_major": 2},
+                {"released_on": "2026-12-05"},
                 {"public": True},
                 {"files": [meta, {**meta, "platform": "linux-arm64"}]},
                 {"files": [{**meta, "sha256": "0" * 64}]},
@@ -275,6 +276,7 @@ class PublisherTest(unittest.TestCase):
                 product_slug="pencil",
                 version="spring",
                 update_major=0,
+                released_on="2026-12-04",
                 publish=True,
                 files=[{"path": str(path), "platform": "any"}],
             )
@@ -285,11 +287,113 @@ class PublisherTest(unittest.TestCase):
                     service, "product_for", return_value={"id": "p", "slug": "pencil"}
                 ),
             ):
-                self.assertEqual(service.release(api, **req)["update_major"], 0)
+                preview = service.release(api, **{**req, "action": "preview"})
+                self.assertEqual(preview["released_on"], req["released_on"])
+                self.assertFalse(writes)
+                published = service.release(api, **req)
+                self.assertEqual(published["update_major"], 0)
+                self.assertEqual(published["released_on"], req["released_on"])
                 self.assertEqual(service.release(api, **req)["status"], "published")
+                omitted = {k: v for k, v in req.items() if k != "released_on"}
+                self.assertEqual(
+                    service.release(api, **omitted)["released_on"], req["released_on"]
+                )
+                for action in ("apply", "preview"):
+                    with self.assertRaisesRegex(
+                        service.Problem, "published release date"
+                    ):
+                        service.release(
+                            api,
+                            **{**req, "action": action, "released_on": "2026-12-05"},
+                        )
                 with self.assertRaises(service.Problem):
                     service.release(api, **{**req, "update_major": 1})
             self.assertEqual([m for m, _ in writes], ["PATCH", "POST"])
+
+    def test_explicit_and_implicit_dates_on_new_release(self):
+        from unittest.mock import Mock
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "build.dmg"
+            path.write_bytes(b"build")
+            req = dict(
+                action="preview",
+                organization="studio",
+                environment="test",
+                product_slug="pencil",
+                version="1",
+                publish=True,
+                files=[{"platform": "any", "path": str(path)}],
+            )
+            file = dict(
+                platform="any",
+                filename=path.name,
+                size=5,
+                status="ready",
+                sha256=hashlib.sha256(b"build").hexdigest(),
+            )
+            for requested in (None, "2024-02-29"):
+                with self.subTest(day=requested):
+                    args = {**req, **({"released_on": requested} if requested else {})}
+                    publisher.validate(args, publisher.TOOLS["keyseal_release"][2])
+                    api = Mock()
+                    draft = dict(
+                        id="one",
+                        status="draft",
+                        public=False,
+                        released_on=requested,
+                        files=[file],
+                    )
+                    published = {
+                        **draft,
+                        "status": "published",
+                        "released_on": requested or "2026-12-05",
+                    }
+                    ticket = {
+                        "upload_url": "https://example.invalid/upload",
+                        "file": {"id": "two"},
+                    }
+                    api.call.side_effect = [
+                        {"releases": []},
+                        {"releases": []},
+                        draft,
+                        ticket,
+                        {},
+                        draft,
+                        published,
+                    ]
+                    with (
+                        patch.object(service, "scope"),
+                        patch.object(
+                            service,
+                            "product_for",
+                            return_value={"id": "p", "slug": "pencil"},
+                        ),
+                        patch.object(service, "upload"),
+                    ):
+                        self.assertEqual(
+                            service.release(api, **args)["released_on"], requested
+                        )
+                        self.assertEqual(
+                            service.release(api, **{**args, "action": "apply"})[
+                                "released_on"
+                            ],
+                            published["released_on"],
+                        )
+                    create_body = api.call.call_args_list[2].args[2]
+                    self.assertEqual(
+                        "released_on" in create_body, requested is not None
+                    )
+                    self.assertEqual(create_body.get("released_on"), requested)
+
+    def test_invalid_calendar_dates_are_rejected_before_io(self):
+        for day in ("2026-02-29", "20260203", "2026-W48-5", "2026-12-04T00:00:00Z"):
+            for action in ("preview", "apply"):
+                with (
+                    self.subTest(day=day, action=action),
+                    self.assertRaisesRegex(service.Problem, "YYYY-MM-DD"),
+                ):
+                    service.release(None, action=action, released_on=day)
 
     def test_upload_destination_and_tool_arguments(self):
         with patch("http.client.HTTPSConnection") as connect:

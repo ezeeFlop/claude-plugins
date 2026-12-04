@@ -9,6 +9,7 @@ import os
 import re
 import tomllib
 import uuid
+from datetime import date
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -80,7 +81,7 @@ class Service:
             raise Problem("Invalid service path.")
         headers = {
             "Accept": "application/json",
-            "User-Agent": "Keyseal-publisher/1.1.0",
+            "User-Agent": "Keyseal-publisher/1.2.0",
         }
         if not public:
             headers["Authorization"] = "Bearer " + self._key
@@ -420,6 +421,15 @@ def upload(address, handle, size, content_type):
 
 
 def release(api, **args):
+    day = args.get("released_on")
+    if day is not None:
+        try:
+            if date.fromisoformat(day).isoformat() != day:
+                raise ValueError
+        except (TypeError, ValueError):
+            raise Problem(
+                "Use a valid UTC release date in YYYY-MM-DD format."
+            ) from None
     apply = args["action"] == "apply"
     scope(api, args, write=apply)
     cur = product_for(api, args["product_slug"])
@@ -465,11 +475,21 @@ def release(api, **args):
         "version": version,
         "product": cur["slug"],
         "files": [meta for _, meta, _ in files],
+        "released_on": day if day is not None else (existing or {}).get("released_on"),
     }
     requested_major = args.get("update_major")
     if requested_major is not None:
         report["update_major"] = requested_major
+    requested = {
+        key: value
+        for key, value in (("released_on", day), ("update_major", requested_major))
+        if value is not None
+    }
     if existing:
+        if day is not None and day != existing.get("released_on"):
+            require(
+                existing["status"] == "draft", "A published release date cannot change."
+            )
         if requested_major is not None and requested_major != existing.get(
             "update_major"
         ):
@@ -498,21 +518,17 @@ def release(api, **args):
                 "version": version,
                 "notes": args.get("notes", ""),
                 "public": False,
-                **(
-                    {"update_major": requested_major}
-                    if requested_major is not None
-                    else {}
-                ),
+                **requested,
             },
         )
-    elif (
-        requested_major is not None and existing.get("update_major") != requested_major
-    ):
+    elif changes := {k: v for k, v in requested.items() if existing.get(k) != v}:
         existing = api.call(
             "PATCH",
             f"{API}/releases/{existing['id']}",
-            {"update_major": requested_major},
+            changes,
         )
+    expected_day = existing.get("released_on")
+    require(day is None or day == expected_day, "The release has a different date.")
     expected_major = existing.get("update_major")
     require(
         requested_major is None or requested_major == expected_major,
@@ -545,6 +561,10 @@ def release(api, **args):
         api.call("POST", f"{API}/files/{ticket['file']['id']}/complete")
     final = api.call("GET", f"{API}/releases/{rid}")
     require(
+        final.get("released_on") == expected_day,
+        "Release date changed. Review download coverage.",
+    )
+    require(
         all(f["status"] == "ready" for f in final["files"]),
         "A release file is still pending.",
     )
@@ -571,9 +591,14 @@ def release(api, **args):
         if final["status"] == "draft":
             final = api.call("POST", f"{API}/releases/{rid}/publish")
             verify_manifest(final)
+            require(
+                expected_day is None or final.get("released_on") == expected_day,
+                "Published release date changed. Review download coverage.",
+            )
     return {
         **report,
         "id": rid,
         "status": final["status"],
+        "released_on": final.get("released_on"),
         "update_major": final.get("update_major"),
     }
