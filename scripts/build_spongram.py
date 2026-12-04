@@ -15,9 +15,9 @@ def outputs():
             yield plugin / "lib" / source.relative_to(SHARED / "lib"), source.read_bytes()
         adapter = (plugin / "instructions.md").read_text()
         header = (
-            "---\nname: spongram\ndescription: Use Spongram to remember durable "
-            "decisions and preferences, recall project history across clients, "
-            "and query the structural code map.\n---\n\n"
+            "---\nname: spongram\ndescription: Consult Spongram project memory before deployments, migrations, "
+            "incident response, or work based on past decisions. Save durable decisions and preferences, "
+            "recall cross-client history, and query the structural code map.\n---\n\n"
         )
         body = header + "# Spongram\n\n" + adapter + "\n" + (SHARED / "memory.md").read_text()
         yield plugin / "skills/spongram/SKILL.md", body.encode()

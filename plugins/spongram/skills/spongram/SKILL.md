@@ -1,6 +1,6 @@
 ---
 name: spongram
-description: Use Spongram to remember durable decisions and preferences, recall project history across clients, and query the structural code map.
+description: Consult Spongram project memory before deployments, migrations, incident response, or work based on past decisions. Save durable decisions and preferences, recall cross-client history, and query the structural code map.
 ---
 
 # Spongram
