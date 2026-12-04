@@ -150,8 +150,7 @@ and store only map state in `.git/spongram-codemap-codex.json`. Map identity mat
 Claude. No Git hook or dependency is installed automatically.
 
 Memory reads send content to Codex and its model provider. Authorized writes and
-map uploads send content to the configured Spongram server. This adapter has no
-automatic transcript capture, session hooks or edits to AGENTS.md. Claude's existing
+map uploads send content to the configured Spongram server. The local hooks read memory at the start of operational tasks. They do not capture transcripts. Claude's existing
 hooks and their privacy implications remain documented in the Claude README.
 
 ## Validation
@@ -165,3 +164,20 @@ verification file; automated tests do not prove live memory recall.
 
 - [OpenAI MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
 - [Claude plugin user configuration](https://code.claude.com/docs/en/plugins-reference#user-configuration)
+
+## Recall during a session
+
+On opening or resuming a session the plugin identifies Spongram as long-term memory and
+names the project. Before an operational prompt, a local hook recognizes deployment,
+migration, incident, architecture, inference, integration or prior-decision topics in
+French and English. It asks the configured brain for relevant project facts. Up to three
+dated records are added to the assistant's context. Check current code and runbooks
+before acting on historical decisions.
+
+The hook sends predefined topic phrases, recognized technology names and the project
+slug to `search_memory_facts`. The user prompt stays on the client. Acknowledgements
+and unrelated messages skip lookup. `SPONGRAM_AUTO_RECALL_DISABLED=1` disables the new
+prompt lookups. A server that does not confirm the project scope, a missing connection,
+a timeout or an empty result adds no facts. Normal MCP recall remains available.
+
+Review the plugin hooks in local Codex using `/hooks` or Settings → Hooks, then start a new session. Cloud-orchestrated ChatGPT Work does not execute local plugin hooks.

@@ -17,7 +17,7 @@ For an existing profile, run setup with `--migrate`. Runtime reads only the
 Codex-owned native Keychain entry and never prompts or falls back to Claude.
 Respect AGENTS.md, Codex instructions, sandbox and tool approvals.
 
-This adapter has no automatic hooks or transcript capture. For a task worth
+Trusted local hooks identify the project at session start and fetch relevant project facts before operational prompts. On clients without these hooks, call search_memory_facts with this project before working from prior procedures or decisions. For a task worth
 remembering, write a concise durable summary through `add_memory` when authorized.
 Recall and statistics use MCP tools; the Claude slash commands are not installed.
 

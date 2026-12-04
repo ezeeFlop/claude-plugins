@@ -120,3 +120,28 @@ The project slug comes from `SPONGRAM_PROJECT`, else the nearest `.spongram.json
 (worktrees use the main repository), else the directory name; commit a
 `.spongram.json` to share one project across folders and both clients.
 Client tags identify provenance and never partition recall.
+
+## Recall during a session
+
+On opening or resuming a session the plugin identifies Spongram as long-term memory and
+names the project. Before an operational prompt, a local hook recognizes deployment,
+migration, incident, architecture, inference, integration or prior-decision topics in
+French and English. It asks the configured brain for relevant project facts. Up to three
+dated records are added to the assistant's context. Check current code and runbooks
+before acting on historical decisions.
+
+The hook sends predefined topic phrases, recognized technology names and the project
+slug to `search_memory_facts`. The user prompt stays on the client. Acknowledgements
+and unrelated messages skip lookup. `SPONGRAM_AUTO_RECALL_DISABLED=1` disables the new
+prompt lookups. A server that does not confirm the project scope, a missing connection,
+a timeout or an empty result adds no facts. Normal MCP recall remains available.
+
+## Project in Claude Code
+
+The mod shows `Spongram · <project>` above the prompt alongside other mods. Type
+`/spongram:project` to refresh it immediately and print the project in the transcript.
+Both use the same local resolver as memory recall, including project overrides and
+linked worktrees. A question mark means the local resolver could not run. The label
+identifies the memory scope. The mod does not contact the server or change your
+status line settings. On clients without mods the command remains available as a
+regular plugin command. See the [Claude Code mod reference](https://code.claude.com/docs/en/plugins/mods/reference).

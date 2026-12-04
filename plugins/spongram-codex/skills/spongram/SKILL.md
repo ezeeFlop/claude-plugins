@@ -24,7 +24,7 @@ For an existing profile, run setup with `--migrate`. Runtime reads only the
 Codex-owned native Keychain entry and never prompts or falls back to Claude.
 Respect AGENTS.md, Codex instructions, sandbox and tool approvals.
 
-This adapter has no automatic hooks or transcript capture. For a task worth
+Trusted local hooks identify the project at session start and fetch relevant project facts before operational prompts. On clients without these hooks, call search_memory_facts with this project before working from prior procedures or decisions. For a task worth
 remembering, write a concise durable summary through `add_memory` when authorized.
 Recall and statistics use MCP tools; the Claude slash commands are not installed.
 
@@ -73,6 +73,8 @@ Without a project, use `global` only for facts that truly apply across projects;
 clarify the project before saving project-specific facts.
 
 ### Recall before relying on history
+
+At session start, identify the available long-term memory and the current project. Before a deployment, incident, migration or architectural decision, use relevant scoped history supplied by the hook or run a targeted search yourself. Check the versioned runbook and live state before acting.
 
 Use `search_nodes` / `search_memory_facts` before answers that depend on prior
 context, preferences or architecture decisions. Search at session start when

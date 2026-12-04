@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -Es \"${PLUGIN_ROOT}/lib/task_recall.py\" codex",
+            "timeout": 8
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -Es \"${PLUGIN_ROOT}/lib/task_recall.py\" codex",
+            "timeout": 8
+          }
+        ]
+      }
+    ]
+  }
+}

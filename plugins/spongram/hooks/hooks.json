@@ -6,11 +6,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/recall-on-start.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/recall-on-start.sh\""
           },
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/setup-codemap.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/setup-codemap.sh\""
           }
         ]
       },
@@ -19,11 +19,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/recall-on-start.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/recall-on-start.sh\""
           },
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/setup-codemap.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/setup-codemap.sh\""
           }
         ]
       },
@@ -32,11 +32,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/recall-on-start.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/recall-on-start.sh\""
           },
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/setup-codemap.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/setup-codemap.sh\""
           }
         ]
       },
@@ -45,11 +45,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/recall-on-start.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/recall-on-start.sh\""
           },
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/setup-codemap.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/setup-codemap.sh\""
           }
         ]
       }
@@ -59,7 +59,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/memory-nudge.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/memory-nudge.sh\""
           }
         ]
       }
@@ -70,7 +70,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/memory-nudge.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/memory-nudge.sh\""
           }
         ]
       }
@@ -80,7 +80,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/memory-capture.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/memory-capture.sh\""
           }
         ]
       }
@@ -90,10 +90,24 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/memory-capture.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/memory-capture.sh\""
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -Es \"${CLAUDE_PLUGIN_ROOT}/lib/task_recall.py\" claude-code",
+            "timeout": 8
           }
         ]
       }
     ]
-  }
+  },
+  "modules": [
+    "./register.tsx"
+  ]
 }

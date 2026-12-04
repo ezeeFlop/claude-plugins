@@ -60,6 +60,8 @@ clarify the project before saving project-specific facts.
 
 ### Recall before relying on history
 
+At session start, identify the available long-term memory and the current project. Before a deployment, incident, migration or architectural decision, use relevant scoped history supplied by the hook or run a targeted search yourself. Check the versioned runbook and live state before acting.
+
 Use `search_nodes` / `search_memory_facts` before answers that depend on prior
 context, preferences or architecture decisions. Search at session start when
 continuity is missing. Cite relevant dated memories, distinguishing them from
