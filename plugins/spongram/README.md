@@ -124,17 +124,28 @@ Client tags identify provenance and never partition recall.
 ## Recall during a session
 
 On opening or resuming a session the plugin identifies Spongram as long-term memory and
-names the project. Before an operational prompt, a local hook recognizes deployment,
-migration, incident, architecture, inference, integration or prior-decision topics in
-French and English. It asks the configured brain for relevant project facts. Up to three
+names the project. A line shown to you at startup gives the project and whether the brain
+answered: `Spongram · project <slug> · <n> project memories, <g> global`, or
+`memory unreachable`.
+
+Claude Code exports a plugin option to hooks only once a value has been saved: an
+instance URL left at its default reached the MCP server but not the hooks, which then
+skipped recall, capture and code-map setup without a word. Since 0.7.1 the hooks fall back
+to the default URL of the installed manifest once a brain key is saved, and stay idle
+without one. Before an operational prompt, a local hook recognizes deployment,
+migration, incident and bug, infrastructure, configuration, architecture, inference,
+integration, conventions, project status or prior-decision topics in French and English. It asks the configured brain for relevant project facts. Up to three
 dated records are added to the assistant's context. Check current code and runbooks
 before acting on historical decisions.
 
 The hook sends predefined topic phrases, recognized technology names and the project
 slug to `search_memory_facts`. The user prompt stays on the client. Acknowledgements
 and unrelated messages skip lookup. `SPONGRAM_AUTO_RECALL_DISABLED=1` disables the new
-prompt lookups. A server that does not confirm the project scope, a missing connection,
-a timeout or an empty result adds no facts. Normal MCP recall remains available.
+prompt lookups. A server that does not confirm the project scope, a missing connection
+or an empty result adds no facts. When a configured brain fails to answer (timeout,
+refused key, server error), the hook says so in the assistant's context, so that it
+searches memory itself instead of assuming there is none. Normal MCP recall remains
+available.
 
 ## Project in Claude Code
 

@@ -31,7 +31,13 @@ set -u
 
 input=$(cat 2>/dev/null || echo '{}')
 
+# An instance URL left at its manifest default is NOT exported to hooks:
+# lib/plugin_options.py falls back to the installed manifest's default.
+OPTS="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/../lib/plugin_options.py"
 PROXY="${CLAUDE_PLUGIN_OPTION_INSTANCE_URL:-}"
+if [ -z "$PROXY" ] && [ -f "$OPTS" ]; then
+  PROXY=$(python3 -Es "$OPTS" instance_url 2>/dev/null) || PROXY=""
+fi
 KEY="${CLAUDE_PLUGIN_OPTION_BRAIN_KEY:-}"
 [ -n "$PROXY" ] || exit 0
 

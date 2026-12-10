@@ -74,7 +74,9 @@ mkdir -p "$HOME/.spongram/codemap"
 
 # ── Connection from the plugin's userConfig (exported as CLAUDE_PLUGIN_OPTION_*
 # to this hook subprocess). ──
-SPONGRAM_BASE_URL="${CLAUDE_PLUGIN_OPTION_INSTANCE_URL:-}"
+# An instance URL left at its manifest default is NOT exported to hooks:
+# lib/plugin_options.py falls back to the installed manifest's default.
+SPONGRAM_BASE_URL=$(python3 -Es "$SELF_DIR/../lib/plugin_options.py" instance_url 2>/dev/null) || SPONGRAM_BASE_URL=""
 SPONGRAM_BRAIN_KEY="${CLAUDE_PLUGIN_OPTION_BRAIN_KEY:-}"
 
 # Persist the connection to a stable, private file so the git post-commit hook

@@ -75,6 +75,9 @@ class SharedCore(unittest.TestCase):
                 HOME=temp,
                 CLAUDE_PLUGIN_OPTION_INSTANCE_URL="",
                 CLAUDE_PLUGIN_OPTION_BRAIN_KEY="",
+                # A plugin root without a manifest: no default to fall back to,
+                # so this test never reaches a real instance.
+                CLAUDE_PLUGIN_ROOT=temp,
                 SPONGRAM_PROJECT="shared-demo",
             )
             result = subprocess.run(

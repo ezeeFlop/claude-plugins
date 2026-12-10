@@ -35,8 +35,10 @@ branch=$(printf '%s' "$project_context" | python3 -c 'import json,sys;print(json
 
 # ── Connection from the plugin's userConfig, exported to hook subprocesses by
 # Claude Code as CLAUDE_PLUGIN_OPTION_<KEY>. No secret is baked in the plugin;
-# the user enters instance_url + brain_key once when enabling the plugin. ──
-PROXY="${CLAUDE_PLUGIN_OPTION_INSTANCE_URL:-}"
+# the user enters instance_url + brain_key once when enabling the plugin.
+# An instance URL left at its manifest default is NOT exported to hooks:
+# lib/plugin_options.py falls back to the installed manifest's default. ──
+PROXY=$(python3 -Es "$SELF_DIR/../lib/plugin_options.py" instance_url 2>/dev/null) || PROXY=""
 KEY="${CLAUDE_PLUGIN_OPTION_BRAIN_KEY:-}"
 
 # Build the curl auth argument only when a key exists (local sidecar has none).
@@ -54,9 +56,17 @@ fallback_episodes='[]'
 global_episodes='[]'
 codemap_minimap='{}'
 persona_json='{}'
+recall_status="none"
 if [ -n "$PROXY" ]; then
-  project_episodes=$(curl -sS --max-time 3 ${auth_args[@]+"${auth_args[@]}"} \
-    "$PROXY/v1/graph/data/episodes?limit=5&project=$project_slug" 2>/dev/null) || project_episodes='[]'
+  # -f: an HTTP error (bad key, server down) is a failure the agent must hear
+  # about, not an empty memory.
+  recall_status="ok"
+  project_episodes=$(curl -fsS --max-time 3 ${auth_args[@]+"${auth_args[@]}"} \
+    "$PROXY/v1/graph/data/episodes?limit=5&project=$project_slug" 2>/dev/null) || {
+      project_episodes='[]'; recall_status="failed"; }
+fi
+# Down or refusing the key: do not wait 3 s more on each remaining call.
+if [ "$recall_status" = "ok" ]; then
   fallback_episodes=$(curl -sS --max-time 3 ${auth_args[@]+"${auth_args[@]}"} \
     "$PROXY/v1/graph/data/episodes?limit=3" 2>/dev/null) || fallback_episodes='[]'
   codemap_minimap=$(curl -sS --max-time 3 ${auth_args[@]+"${auth_args[@]}"} \
@@ -74,10 +84,11 @@ case "${LANG:-}${LC_ALL:-}" in fr*|FR*) lang="fr" ;; esac
 # Emit additionalContext. Even if episode fetches failed, we still emit the
 # project context block — that's the most important part for proper tagging.
 python3 - "$project_slug" "$repo_owner_name" "$branch" "$cwd" \
-  "$project_episodes" "$fallback_episodes" "$global_episodes" "$codemap_minimap" "$lang" "$persona_json" <<'PY' 2>/dev/null || exit 0
+  "$project_episodes" "$fallback_episodes" "$global_episodes" "$codemap_minimap" "$lang" "$persona_json" "$recall_status" <<'PY' 2>/dev/null || exit 0
 import json, sys
 slug, repo, branch, cwd, proj_raw, fallback_raw, global_raw, minimap_raw, lang = sys.argv[1:10]
 persona_raw = sys.argv[10] if len(sys.argv) > 10 else "{}"
+recall_status = sys.argv[11] if len(sys.argv) > 11 else "none"
 try:
     persona_block = (json.loads(persona_raw) or {}).get("block") or ""
 except Exception:
@@ -98,6 +109,10 @@ LOCALES = {
         "continuity_fallback": "## Continuité mémoire — pas d'épisode pour `{slug}` encore, voici les {n} plus récents",
         "continuity_global": "## Mémoire globale — faits valables pour tous vos projets (`project=global`)",
         "section_codemap": "## Carte du code (Spongram code-map)",
+        "banner_ok": "Spongram · projet {slug} · {n} souvenirs du projet, {g} globaux",
+        "banner_failed": "Spongram · projet {slug} · mémoire injoignable (rappel automatique en échec)",
+        "banner_none": "Spongram · projet {slug} · instance non configurée (/plugin pour saisir la clé)",
+        "recall_failed": "## Mémoire Spongram injoignable au démarrage\n\nLe rappel automatique de cette session a échoué (instance injoignable ou clé refusée). Avant de vous appuyer sur une décision, une procédure ou une préférence passée, appelez vous-même `search_memory_facts` avec `scope.project={slug}` ; si l'outil échoue aussi, dites-le.",
         "codemap_hint": "Outils MCP : `code_map_query` / `code_map_neighbors` / `code_map_god_nodes` / `code_map_shortest_path` / `code_map_stats`. Pour le structurel/global, UN appel suffit ; pour « où est défini X », un grep direct est moins cher.",
     },
     "en": {
@@ -114,6 +129,10 @@ LOCALES = {
         "continuity_fallback": "## Memory continuity — no episode for `{slug}` yet, here are the {n} most recent",
         "continuity_global": "## Global memory — facts valid across all your projects (`project=global`)",
         "section_codemap": "## Code map (Spongram code-map)",
+        "banner_ok": "Spongram · project {slug} · {n} project memories, {g} global",
+        "banner_failed": "Spongram · project {slug} · memory unreachable (automatic recall failed)",
+        "banner_none": "Spongram · project {slug} · no instance configured (/plugin to enter the key)",
+        "recall_failed": "## Spongram memory unreachable at session start\n\nThe automatic recall for this session failed (instance unreachable or key refused). Before relying on a past decision, procedure or preference, call `search_memory_facts` with `scope.project={slug}` yourself; if the tool fails too, say so.",
         "codemap_hint": "MCP tools: `code_map_query` / `code_map_neighbors` / `code_map_god_nodes` / `code_map_shortest_path` / `code_map_stats`. For structural/global questions ONE call is enough; for a bare \"where is X defined\", a direct grep is cheaper.",
     },
 }
@@ -163,6 +182,9 @@ lines += [
     s["rule_scope"].format(slug=slug), "",
 ]
 
+if recall_status == "failed":
+    lines += [s["recall_failed"].format(slug=slug), ""]
+
 if global_eps:
     lines += [s["continuity_global"], ""]
     for e in global_eps[:5]:
@@ -196,7 +218,16 @@ if minimap_text:
     lines += ["", s["section_codemap"], "", minimap_text, "", s["codemap_hint"]]
 
 ctx = "\n".join(lines)
+# One line the USER sees at session start (the context above is for the model):
+# which project the brain files this session under, and whether it answered.
+if recall_status == "ok":
+    banner = s["banner_ok"].format(slug=slug, n=len(project_eps), g=len(global_eps))
+elif recall_status == "failed":
+    banner = s["banner_failed"].format(slug=slug)
+else:
+    banner = s["banner_none"].format(slug=slug)
 print(json.dumps({
+    "systemMessage": banner,
     "hookSpecificOutput": {
         "hookEventName": "SessionStart",
         "additionalContext": ctx,
