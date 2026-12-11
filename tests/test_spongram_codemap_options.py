@@ -1,14 +1,19 @@
 """Exercise the installed runner and /bin/bash entry points with an isolated home."""
+# The fixtures are byte-for-byte copies from spt/spongram commit 0349809:
+# integrations/spongram/templates/claude-code-plugin/plugins/spongram/hooks/codemap-run.sh
+# integrations/spongram/templates/claude-code-plugin/plugins/spongram/lib/codemap_hook.py
 import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
 
 PLUGIN = Path(__file__).resolve().parents[1] / "plugins/spongram"
 HOOKS = PLUGIN / "hooks"
+FIXTURES = Path(__file__).parent / "fixtures/spongram-codemap"
 MARK = b"# spongram-codemap-hook\n"
 
 
@@ -59,6 +64,73 @@ class CodeMapOptions(unittest.TestCase):
         if expected:
             self.assertEqual(self.log.read_text().splitlines(), ["-m", "spongram_codemap.cli", "update", str(self.repo)])
 
+    def bundle_edit(self, hook, action, body=None):
+        gate = subprocess.check_output(["/bin/bash", "-c", '. "$1"; declare -f codemap_enabled',
+                                        "bundle", str(FIXTURES / "codemap-run.sh")], env=self.env)
+        subprocess.run([sys.executable, "-Es", str(FIXTURES / "codemap_hook.py"), str(hook),
+                        str(body or HOOKS / "post-commit.sh"), action], input=gate, env=self.env, check=True)
+
+    def test_public_runner_and_writer_match_upstream_bytes(self):
+        for path in (HOOKS / "codemap-run.sh", PLUGIN / "lib/codemap_hook.py"):
+            self.assertEqual(path.read_bytes(), (FIXTURES / path.name).read_bytes())
+
+    def test_fresh_and_legacy_hook_install_match_the_bundle(self):
+        before = b"#!/bin/sh\necho before\n"
+        after = b"echo after\n# non-UTF8 comment: \xff"
+        legacy = MARK + b"#!/bin/bash\n# existing instance settings\necho legacy\nexit 0\n"
+        reference = self.home / "reference"
+        for original in (before.rstrip(b"\n"), before + legacy + after):
+            with self.subTest(original=original):
+                reference.write_bytes(original)
+                self.hook.write_bytes(original)
+                self.bundle_edit(reference, "install")
+                self.toggle("on")
+                self.assertEqual(self.hook.read_bytes(), reference.read_bytes())
+                self.assertIn(b'codemap_enabled "$PWD" || exit 0', self.hook.read_bytes())
+                # The per-instance uninstaller can consume the public result.
+                self.bundle_edit(self.hook, "remove")
+                self.assertEqual(self.hook.read_bytes(), original.replace(legacy, b""))
+
+    def test_bundle_hook_runs_updates_and_is_removed_by_public_plugin(self):
+        self.fake_extractor()
+        before, after = b"#!/bin/sh\necho before\n", b"echo after\n"
+        self.hook.write_bytes(before)
+        body = self.home / "instance-body"
+        body.write_bytes(b'#!/bin/bash\necho called >> "$HOME/instance-calls"\n'
+                         b'"$HOME/.spongram/codemap/codemap-run.sh" update "$PWD"\nexit 0\n')
+        self.bundle_edit(self.hook, "install", body)
+        with self.hook.open("ab") as stream:
+            stream.write(after)
+        installed = self.hook.read_bytes()
+        self.toggle("on")
+        self.assertEqual(self.hook.read_bytes(), installed)
+        self.git("-c", "user.name=test", "-c", "user.email=t@t", "commit", "-qm", "update", "--allow-empty")
+        self.assertIn("update", self.log.read_text().splitlines())
+        disabled = subprocess.run([str(self.hook)], cwd=self.repo, env={**self.env, "SPONGRAM_CODEMAP_DISABLE": "1"},
+                                  capture_output=True, text=True, check=True)
+        self.assertEqual(disabled.stdout, "before\nafter\n")
+        self.assertEqual((self.home / "instance-calls").read_text(), "called\n")
+        self.assertIn("Bloc post-commit : absent", self.toggle("off"))
+        self.assertEqual(self.hook.read_bytes(), before + after)
+
+    def test_preview_block_can_be_upgraded_or_removed_directly(self):
+        before, after = b"#!/bin/sh\necho before", b"echo after\n"
+        body = (HOOKS / "post-commit.sh").read_bytes()
+        preview = (before + b"\n" + MARK + b"/bin/bash <<'SPONGRAM_CODEMAP'\n"
+                   b"# spongram: preceding line had no newline\n" + body
+                   + b"SPONGRAM_CODEMAP\n# end spongram-codemap-hook\n")
+        self.hook.write_bytes(preview)
+        self.setup()
+        self.assertEqual(self.hook.read_bytes(), before)
+        self.hook.write_bytes(preview + after)
+        self.toggle("on")
+        reference = self.home / "reference"
+        reference.write_bytes(before)
+        self.bundle_edit(reference, "install")
+        self.assertEqual(self.hook.read_bytes(), reference.read_bytes() + after)
+        self.toggle("off")
+        self.assertEqual(self.hook.read_bytes(), before + b"\n" + after)
+
     def test_runner_gate_before_the_extractor(self):
         # Even the bootstrap stays untouched when there is no existing venv.
         self.check_run(False)
@@ -68,6 +140,9 @@ class CodeMapOptions(unittest.TestCase):
         marker = self.base / "enabled"
         marker.touch()
         self.check_run(True)
+        self.git("config", "--local", "spongram.codemap", "malformed")
+        self.check_run(False)
+        self.assertIn("Dérogation du dépôt : invalide", self.toggle())
         self.git("config", "--local", "spongram.codemap", "false")
         self.check_run(False)
         marker.unlink()

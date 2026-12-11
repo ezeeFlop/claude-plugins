@@ -17,8 +17,9 @@ sys.path.insert(0, str(PLUGIN / "lib"))
 import plugin_options
 
 MARK = b"# spongram-codemap-hook\n"
-END = b"# end spongram-codemap-hook\n"
-ADDED_NEWLINE = b"# spongram: preceding line had no newline\n"
+PREVIEW_SHELL = b"/bin/bash <<'SPONGRAM_CODEMAP'\n"
+PREVIEW_END = b"SPONGRAM_CODEMAP\n# end spongram-codemap-hook\n"
+PREVIEW_NEWLINE = b"# spongram: preceding line had no newline\n"
 LEGACY_HEADER = b"#!/usr/bin/env bash\n# graphify-style detached code-map refresh."
 LEGACY_END = b") &\nexit 0\n"
 # The old installer appended its marker without checking for a trailing newline.
@@ -45,49 +46,52 @@ def sync_file(source, target, mode):
     replace(target, data, mode)
 
 
-def remove_block(data, match):
-    start, body = match.span()
-    if data.startswith(LEGACY_HEADER, body):
-        # Both published pre-0.8 bodies finish their detached job this way.
-        terminator = LEGACY_END
+def write_block(hook, body, action, gate):
+    subprocess.run([sys.executable, "-Es", str(PLUGIN / "lib/codemap_hook.py"),
+                    str(hook), str(body), action], input=gate, check=True)
+
+
+def migrate_public_block(hook, before, rest, action, gate):
+    """Handle the 6aab189 heredoc or a pre-0.8 marker glued to user text."""
+    if rest.startswith(PREVIEW_SHELL):
+        rest = rest[len(PREVIEW_SHELL):]
+        if rest.startswith(PREVIEW_NEWLINE):
+            before, rest = before[:-1], rest[len(PREVIEW_NEWLINE):]
+        old_body, end, after = rest.partition(PREVIEW_END)
     else:
-        terminator = END
-    end = data.find(terminator, body)
-    if end < 0:
-        # Never truncate an unrecognised hook or consume a user's trailing commands.
+        old_body, end, after = rest.partition(LEGACY_END)
+        old_body += end
+    if not end:
         raise ValueError("Bloc Spongram incomplet dans le hook post-commit.")
-    if data.startswith(ADDED_NEWLINE, body) and start and end + len(terminator) == len(data):
-        start -= 1
-    return data[:start] + data[end + len(terminator):]
-
-
-def edit_hook(hook, install):
-    # Keep a symlink to a user-managed hook intact when editing its contents.
-    target = hook.resolve()
-    data = target.read_bytes() if target.exists() else b""
-    match = BLOCK_START.search(data)
-    if bool(match) == install:
-        return
-    mode = stat.S_IMODE(target.stat().st_mode) if target.exists() else 0o755
-    if install:
-        prefix = data or b"#!/bin/sh\n"
-        marker = MARK
-        if not prefix.endswith(b"\n"):
-            prefix += b"\n"
-            marker += ADDED_NEWLINE
-        # The existing hook may use /bin/sh. Keep Bash and its exit statements
-        # inside our block so user commands appended later still run.
-        block = b"/bin/bash <<'SPONGRAM_CODEMAP'\n" + (HOOKS / "post-commit.sh").read_bytes()
-        replace(target, prefix + marker + block + b"SPONGRAM_CODEMAP\n" + END, mode | 0o100)
-    else:
-        rest = remove_block(data, match)
-        lines = rest.splitlines()
-        if lines and lines[0].startswith(b"#!"):
-            lines = lines[1:]
-        if not any(line.strip() for line in lines) and not hook.is_symlink():
-            target.unlink(missing_ok=True)
+    # Let the bundle writer restore the boundaries and original body in a
+    # private directory so Git sees only the completed edit.
+    with tempfile.TemporaryDirectory() as temp:
+        staged, saved_body = Path(temp) / "post-commit", Path(temp) / "body"
+        staged.write_bytes(before)
+        saved_body.write_bytes(old_body)
+        write_block(staged, saved_body, "install", gate)
+        with staged.open("ab") as stream:
+            stream.write(after)
+        if action == "remove":
+            write_block(staged, saved_body, "remove", gate)
+        if staged.exists():
+            mode = stat.S_IMODE(hook.stat().st_mode)
+            replace(hook.resolve(), staged.read_bytes(), mode | 0o100 if action == "install" else mode)
         else:
-            replace(target, rest, mode)
+            hook.unlink()
+
+
+def edit_hook(hook, action, gate):
+    data = hook.read_bytes() if hook.exists() else b""
+    match = BLOCK_START.search(data)
+    if match:
+        before, rest = data[:match.start()], data[match.end():]
+        if rest.startswith(PREVIEW_SHELL) or (before and not before.endswith(b"\n")):
+            migrate_public_block(hook, before, rest, action, gate)
+            return
+    elif action == "remove":
+        return
+    write_block(hook, HOOKS / "post-commit.sh", action, gate)
 
 
 def git(repo, *args):
@@ -110,8 +114,8 @@ def status(repo, hook, state, enabled):
     try:
         override = {"true": "activée", "false": "désactivée"}[git(repo, "config", "--local", "--bool",
                                                                   "--get", "spongram.codemap")]
-    except subprocess.CalledProcessError:
-        override = "non définie (suit l’option globale)"
+    except subprocess.CalledProcessError as error:
+        override = "non définie (suit l’option globale)" if error.returncode == 1 else "invalide (carte désactivée)"
     installed = hook.is_file() and BLOCK_START.search(hook.read_bytes())
     updated = (datetime.fromtimestamp(state.stat().st_mtime).astimezone().isoformat(timespec="seconds")
                if state.is_file() else "aucune")
@@ -143,9 +147,12 @@ def main(action):
             cwd = Path(event["cwd"])
     if action != "status":
         sync_file(HOOKS / "codemap-run.sh", BASE / "codemap-run.sh", 0o755)
+    menu = []
     if session:
         marker = BASE / "enabled"
-        if plugin_options.enabled("code_map"):
+        global_on = plugin_options.enabled("code_map")
+        menu = ["true" if global_on else "false"]
+        if global_on:
             marker.touch()
         else:
             marker.unlink(missing_ok=True)
@@ -160,7 +167,11 @@ def main(action):
         git(repo, "config", "--local", "spongram.codemap", "true" if action == "on" else "false")
     if after_command and git(repo, "config", "--local", "--bool", "--get", "spongram.codemap") != "true":
         return
-    enabled = subprocess.run(["/bin/bash", str(HOOKS / "codemap-run.sh"), "--enabled", str(repo)]).returncode == 0
+    # Bash prints the same function declaration that the bundle embeds in its
+    # hooks, and returns the effective state for this checkout.
+    gate = subprocess.run(["/bin/bash", "-c", '. "$1" || exit 1; shift; declare -f codemap_enabled; codemap_enabled "$@"',
+                           "spongram", str(HOOKS / "codemap-run.sh"), str(repo), *menu], stdout=subprocess.PIPE)
+    enabled = gate.returncode == 0
     # Resolve relative paths against the working tree for Git versions before 2.31.
     common = (repo / git(repo, "rev-parse", "--git-common-dir")).resolve()
     linked = common != (repo / git(repo, "rev-parse", "--git-dir")).resolve()
@@ -169,14 +180,14 @@ def main(action):
 
     if action != "status":
         if not enabled:
-            edit_hook(hook, False)
+            edit_hook(hook, "remove", gate.stdout)
         elif linked:
             print(f"[spongram-codemap] code map not installed in a linked worktree ({repo})", file=sys.stderr)
         else:
             configured = save_connection()
             for source in (PLUGIN / "lib/spongram_codemap").glob("*.py"):
                 sync_file(source, BASE / "lib/spongram_codemap" / source.name, 0o644)
-            edit_hook(hook, True)
+            edit_hook(hook, "install", gate.stdout)
             if (not os.environ.get("SPONGRAM_CODEMAP_SKIP_BUILD") and (configured or action == "on")
                     and (BASE / "connection.env").is_file()
                     and (action in ("on", "after-command") or not state.exists())):

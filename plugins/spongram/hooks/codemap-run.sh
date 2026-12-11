@@ -11,28 +11,31 @@
 # Strictly bash-3.2 safe (macOS default). No GNU-only constructs, no in-place
 # stream editing, no `flock` (BSD has none — concurrency uses an atomic mkdir
 # lock instead).
+# Accept an optional menu value when SessionStart hooks run concurrently.
+# Outside Claude Code the marker mirrors that value for git.
+codemap_enabled() {
+  [ -z "${SPONGRAM_CODEMAP_DISABLE:-}" ] && [ ! -f "$HOME/.spongram/codemap/disabled" ] || return 1
+  local override status
+  override=$(git -C "$1" config --local --bool --get spongram.codemap 2>/dev/null)
+  status=$?
+  # git exits 1 for an unset key. A malformed value or a path that is not a
+  # repository (exit 128) must never authorize an upload, whatever the option.
+  case "$status:$override" in
+    0:true) return 0 ;;
+    0:*) return 1 ;;
+    1:) ;;
+    *) return 1 ;;
+  esac
+  if [ "$#" -gt 1 ]; then [ "$2" = true ]; else [ -f "$HOME/.spongram/codemap/enabled" ]; fi
+}
+
+# SessionStart sources its bundled copy to use the same gate before fetching a
+# minimap or installing a hook. The copy called directly by git is standalone.
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 set -u
+[ -n "${2:-}" ] && codemap_enabled "$2" || exit 0
 
 BASE="$HOME/.spongram/codemap"
-# Keep this check self-contained. Older Git hooks and other Spongram clients
-# call this same file, without a plugin environment or a Python installation.
-enabled() {
-  [ -z "${SPONGRAM_CODEMAP_DISABLE:-}" ] && [ ! -f "$BASE/disabled" ] || return 1
-  local override
-  if override=$(git -C "$1" config --local --bool --get spongram.codemap 2>/dev/null); then
-    [ "$override" = true ]
-  else
-    # Git returns 1 for an unset key. A malformed config or missing repo
-    # must not authorize an upload, even if the global option is on.
-    [ "$?" -eq 1 ] && [ -f "$BASE/enabled" ]
-  fi
-}
-if [ "${1:-}" = --enabled ]; then
-  [ -n "${2:-}" ] && enabled "$2"
-  exit $?
-fi
-[ -n "${2:-}" ] && enabled "$2" || exit 0
-
 LIB="$BASE/lib"
 VENV="$BASE/venv"
 PY="$VENV/bin/python"
