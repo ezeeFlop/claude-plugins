@@ -16,8 +16,8 @@ natively, when you enable the plugin.
   `/spongram:brain-graph`;
 - **`spongram` skill** — teaches Claude *when* to read/write memory (preferences,
   decisions, facts) and to tag every memory by project;
-- **SessionStart hooks** — inject project continuity from message 1, and wire a
-  git post-commit code-map refresh for the current repo;
+- **SessionStart hooks** — inject project continuity from message 1 and set up
+  the Git post-commit refresh in repositories where the code map is enabled;
 - **Memory-capture nudge** — a throttled reminder fired at the end of a turn, and
   right after a `git commit`, when nothing durable has been written for a while.
   Advisory only: it never forces an extra turn, and it makes no network call.
@@ -44,12 +44,14 @@ From the Sponge Theory marketplace, in Claude Code:
 ## Setup
 
 When you enable the plugin, Claude Code prompts you (native configuration form)
-for two values:
+for the connection details. Version 0.8.0 also adds two optional switches:
 
 | Field | Notes |
 |---|---|
 | **Spongram instance URL** | e.g. `https://spongram.sponge-theory.dev` (or your self-host), without `/mcp`. Default provided. |
 | **Brain key (`spt_brain_…`)** | Shown once in the Spongram admin at brain creation. Marked sensitive in Claude configuration. Code-map setup also writes it in plaintext to `~/.spongram/codemap/connection.env` (mode 600) for the Git hook. |
+| **Carte du code** | Off by default. Open `/plugin configure` → Spongram → Carte du code to enable automatic updates. The next session applies the global default. |
+| **Personas** | Off by default. Open `/plugin configure` → Spongram → Personas and start a new session to connect with persona tools. |
 
 That's it — the MCP server connects automatically with `Authorization: Bearer
 <your key>`. Rotate the key any time from the Spongram admin and update it in the
@@ -78,10 +80,9 @@ Code's native `userConfig` (marked `sensitive`; storage depends on the client).
 The existing code-map bootstrap persists a plaintext copy in
 `~/.spongram/codemap/connection.env` with permissions 600 so Git can authenticate
 outside Claude Code. This is not keychain-only storage. Keep this file private;
-rotation in Claude refreshes it on the next SessionStart. Disabling setup does
-not remove an existing file or installed Git hook; use
-`bash <plugin-root>/hooks/uninstall-codemap-hook.sh` in each repo to remove the hook,
-and remove the connection file separately if it is no longer needed.
+rotation in Claude refreshes it on the next SessionStart in a main checkout
+with the code map enabled. Turning the map off leaves an existing connection
+file in place for other repositories that have opted in.
 
 Retrieved memories are transmitted to Claude and its model provider. Automatic
 PreCompact/SessionEnd capture sends up to 300 recent user/assistant text turns
@@ -89,6 +90,20 @@ PreCompact/SessionEnd capture sends up to 300 recent user/assistant text turns
 `/v1/memory/distill`. It is not guaranteed to redact secrets. Set
 `SPONGRAM_CAPTURE_DISABLED=1` before launching Claude to disable it. Existing
 capture behavior is preserved. Codex has no automatic transcript capture.
+
+## Code map
+
+`/spongram:codemap on` enables the map for the current repository and starts
+an update. `/spongram:codemap off` disables it and removes the Spongram block
+from the post-commit hook. `/spongram:codemap status` shows the global default,
+the repository override, the effective state, the hook and the last update.
+The override is shared by every worktree. Run `git config --local --unset spongram.codemap`
+to follow the global setting again. Open a session in the main checkout to
+install its hook. Linked worktrees never publish automatically.
+
+After updating to 0.8.0, open one Claude session to refresh the launcher used
+by existing hooks. A non-empty `SPONGRAM_CODEMAP_DISABLE` or a file at
+`~/.spongram/codemap/disabled` takes precedence over both settings.
 
 ## Personas
 

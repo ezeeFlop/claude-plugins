@@ -1,6 +1,6 @@
 {
   "name": "spongram",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "description": "Spongram by Sponge Theory — cerveau persistant cross-session pour Claude Code (mémoire + knowledge graph + code-map + personas), via votre instance Spongram distante.",
   "author": {
     "name": "Sponge Theory",
@@ -31,6 +31,20 @@
       "description": "La clé de votre cerveau, affichée une seule fois dans l'admin Spongram à sa création.",
       "sensitive": true,
       "required": true
+    },
+    "personas": {
+      "type": "boolean",
+      "title": "Personas",
+      "description": "Active les personas Spongram (outils list/activate/deactivate_persona, bloc de persona). Désactivé par défaut. Redémarrez la session après un changement.",
+      "default": false,
+      "required": false
+    },
+    "code_map": {
+      "type": "boolean",
+      "title": "Carte du code",
+      "description": "Construit et met à jour la carte structurelle du code (graphe des fichiers et symboles) à chaque commit. Désactivée par défaut. /spongram:codemap on|off|status pour un dépôt.",
+      "default": false,
+      "required": false
     }
   }
 }

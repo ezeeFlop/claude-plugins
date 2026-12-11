@@ -6,6 +6,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import os
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "shared/spongram/lib"))
@@ -56,6 +58,16 @@ class FetchTests(unittest.TestCase):
 
 
 class RecordTests(unittest.TestCase):
+    def test_disabled_session_ignores_a_persona_from_another_client(self):
+        with tempfile.TemporaryDirectory() as home:
+            with patch.dict(os.environ, CLAUDE_PLUGIN_OPTION_PERSONAS="true"):
+                brain_status.write("demo", "ok", home=home, persona="writing")
+                self.assertEqual(brain_status.read("demo", home)["persona"], "writing")
+            with patch.dict(os.environ, CLAUDE_PLUGIN_OPTION_PERSONAS="false"):
+                self.assertNotIn("persona", brain_status.read("demo", home))
+                brain_status.write("demo", "ok", home=home, persona="writing")
+                self.assertNotIn("persona", json.loads(brain_status.path_for("demo", home).read_bytes()))
+
     def test_round_trip_holds_no_secret_and_stays_in_its_folder(self):
         with tempfile.TemporaryDirectory() as home:
             brain_status.write("spongram", "ok", brain_status.summarize(PAYLOAD, "spongram"), home=home)

@@ -47,7 +47,7 @@ current repository evidence.
 
 Inspect the actual tools/list schema. When `scope` is supported, pass
 `scope={"project":"<slug>"}`; the server includes the current project, global,
-active persona and legacy untagged memories. Otherwise restrict results using
+legacy untagged memories and, when enabled, the active persona. Otherwise restrict results using
 returned project provenance; do not assume an unscoped search is isolated.
 Do not discard results from the other client. Use `scope={"all":true}` only for
 an explicitly requested cross-project search. Never invent unsupported arguments.
@@ -55,7 +55,8 @@ an explicitly requested cross-project search. Never invent unsupported arguments
 ### Shared tools and code map
 
 The HTTP MCP endpoint exposes the same tools to both clients: `add_memory`,
-`search_nodes`, `search_memory_facts`, `get_episodes`, `get_status`, and
+`search_nodes`, `search_memory_facts`, `get_episodes` and `get_status`.
+The `code_map_*` tools appear only when the brain holds a map:
 `code_map_query`, `code_map_neighbors`, `code_map_god_nodes`,
 `code_map_shortest_path`, `code_map_stats`. Discover additional tools from the
 server. When it exposes them (Spongram 1.17.0 or later), `list_project_aliases`,

@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from functools import partial
 from unittest.mock import Mock, patch
 
 SCRIPTS = Path(__file__).resolve().parents[1] / 'plugins/spongram-codex/scripts'
@@ -28,8 +29,47 @@ class Setup(unittest.TestCase):
         self.store = Mock()
         self.store.read.return_value = None
         self.config = Mock()
+        self.config.server = {}
         self.instance = 'https://example.test'
         self.key = 'synthetic-test-only'
+
+    def test_personas_header_and_legacy_ownership(self):
+        old = codex_config.server_config(self.instance, connection.account(self.instance))
+        self.assertEqual(old["http_headers"], {"X-Spongram-Client": "codex", "X-Spongram-Personas": "false"})
+        del old["http_headers"]["X-Spongram-Personas"]
+        self.assertTrue(codex_config.owned(old))
+        self.config.server = old
+        configure.save(self.instance, self.key, self.store, self.config, verify=Mock())
+        self.assertEqual(self.config.write.call_args.args[0]["http_headers"]["X-Spongram-Personas"], "false")
+
+    def test_personas_flag_toggles_existing_connection_and_reconfigure_keeps_it(self):
+        server = codex_config.server_config(self.instance, connection.account(self.instance))
+        for setting in ("on", "off"):
+            self.config.server = server
+            with patch.object(configure, "CodexConfig") as config, \
+                    patch.object(sys, "argv", ["configure.py", "--personas", setting]), \
+                    patch.object(configure, "prepare_keychain") as prepare:
+                config.return_value.__enter__.return_value = self.config
+                configure.main()
+                prepare.assert_not_called()
+            server = self.config.write.call_args.args[0]
+            header = "true" if setting == "on" else "false"
+            self.assertEqual(server["http_headers"], {"X-Spongram-Client": "codex", "X-Spongram-Personas": header})
+            self.config.server = server
+            configure.save(self.instance, self.key, self.store, self.config, verify=Mock())
+            self.assertEqual(self.config.write.call_args.args[0]["http_headers"], server["http_headers"])
+
+    def test_first_gui_setup_accepts_personas_flag(self):
+        with patch.object(sys, "argv", ["configure.py", "--gui", "--personas", "on"]), \
+                patch.object(configure, "prepare_keychain"), patch.object(configure, "Keychain", return_value=self.store), \
+                patch.object(claude_credentials, "profiles", return_value=[]), \
+                patch.object(claude_credentials, "find", return_value=None), \
+                patch.object(configure, "ask", side_effect=[self.instance, self.key]), \
+                patch.object(configure, "CodexConfig") as config, \
+                patch.object(configure, "save", partial(configure.save, verify=Mock())):
+            config.return_value.__enter__.return_value = self.config
+            configure.main()
+            self.assertEqual(self.config.write.call_args.args[0]["http_headers"]["X-Spongram-Personas"], "true")
 
     def test_save_contains_no_key_and_runtime_survives_cache_changes(self):
         configure.save(self.instance, self.key, self.store, self.config, verify=Mock())
@@ -131,9 +171,13 @@ class Setup(unittest.TestCase):
         path = Path(os.environ['CODEX_HOME']) / 'config.toml'
         path.write_text('# Preserve this comment\nmodel = "gpt-5.4"\n[mcp_servers.other]\nurl = "https://other.test/mcp"\n')
         server = codex_config.server_config(self.instance, connection.account(self.instance))
+        legacy = dict(server, http_headers={"X-Spongram-Client": "codex"})
         with codex_config.CodexConfig() as config:
-            config.write(dict(server, disabled_tools=['clear_graph']))
+            config.write(dict(legacy, disabled_tools=['clear_graph']))
+        with patch.object(sys, "argv", ["configure.py", "--personas", "on"]):
+            configure.main()
         with codex_config.CodexConfig() as config:
+            self.assertEqual(config.server["http_headers"]["X-Spongram-Personas"], "true")
             config.write(server)
         text = path.read_text()
         self.assertIn('Preserve this comment', text)

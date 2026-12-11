@@ -7,8 +7,11 @@ Connection uses the existing Claude `userConfig` (`instance_url`, `brain_key`).
 The SessionStart, Stop, PostToolUse, PreCompact and SessionEnd hooks remain
 Claude-specific; do not run them in Codex.
 
-SessionStart installs the existing git post-commit map refresh and seeds missing
-maps. `SPONGRAM_CODEMAP_DISABLE=1` disables setup; see README for existing hooks.
+Automatic code maps are off by default. Enable `/plugin configure` → Spongram →
+Carte du code for a global default from the next session. Use `/spongram:codemap on`,
+`off` or `status` for one repository. A non-empty `SPONGRAM_CODEMAP_DISABLE` or
+`~/.spongram/codemap/disabled` forces the map off, including for previously installed hooks.
 The `/spongram:recall`, `/spongram:brain-stats`, `/spongram:brain-graph` and
-`/spongram:persona` commands remain available. Persona tone must respect project
+`/spongram:persona` commands remain available. Personas are off by default.
+Enable `/plugin configure` → Spongram → Personas and start a new session. Persona tone must respect project
 and client instructions. See README for automatic capture and its off switch.

@@ -21,6 +21,11 @@ Trusted local hooks identify the project at session start and fetch relevant pro
 remembering, write a concise durable summary through `add_memory` when authorized.
 Recall and statistics use MCP tools; the Claude slash commands are not installed.
 
+Personas are off by default. To enable them, run
+`python3 <plugin-root>/scripts/configure.py --personas on` and start a new
+session. Use `--personas off` to disable them. Reconfiguring the connection
+without this flag keeps the current setting.
+
 For an authorized map upload, run `python3 <plugin-root>/scripts/codemap.py build
 <repository-root>` (or `update`). It uses the shared extractor and reads the key
 from the macOS Keychain without exposing it to the agent. Install graphifyy==0.8.35 in a dedicated

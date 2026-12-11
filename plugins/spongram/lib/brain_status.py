@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import plugin_options
 
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,99}")
 STATES = ("ok", "unreachable", "unconfigured")
@@ -73,7 +74,12 @@ def path_for(project, home=None):
     return Path(home or os.path.expanduser("~")) / ".spongram/status" / f"{project}.json"
 
 
-def write(project, state, counts=None, home=None):
+def persona_slug(value):
+    if isinstance(value, str) and SLUG.fullmatch(value) and plugin_options.enabled("personas"):
+        return value
+
+
+def write(project, state, counts=None, home=None, persona=None):
     """Record what the status line shows for ``project``; never raises."""
     target = path_for(project, home)
     if target is None or state not in STATES:
@@ -81,6 +87,8 @@ def write(project, state, counts=None, home=None):
     record = {"project": project, "state": state, "updated_at": int(time.time())}
     if state == "ok" and counts:
         record.update({k: counts[k] for k in ("canonical", "aliases", "memories", "global")})
+    if state == "ok" and persona_slug(persona):
+        record["persona"] = persona
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         temp = target.with_suffix(".tmp")
@@ -98,7 +106,12 @@ def read(project, home=None):
         return None
     if not isinstance(record, dict) or record.get("state") not in STATES:
         return None
-    return record
+    # Another session or client can have written this shared status file.
+    result = {k: record[k] for k in ("project", "state", "updated_at", "canonical",
+                                     "aliases", "memories", "global") if k in record}
+    if persona_slug(record.get("persona")):
+        result["persona"] = record["persona"]
+    return result
 
 
 if __name__ == "__main__":

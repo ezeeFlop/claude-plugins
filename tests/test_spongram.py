@@ -134,11 +134,18 @@ class SharedCore(unittest.TestCase):
 
     def test_claude_interfaces_and_codex_hook_isolation(self):
         manifest = json.loads((CLAUDE / ".claude-plugin/plugin.json").read_text())
-        self.assertEqual(set(manifest["userConfig"]), {"instance_url", "brain_key"})
+        self.assertEqual(set(manifest["userConfig"]), {"instance_url", "brain_key", "code_map", "personas"})
+        for key, title in (("code_map", "Carte du code"), ("personas", "Personas")):
+            option = manifest["userConfig"][key]
+            self.assertEqual((option["title"], option["type"]), (title, "boolean"))
+            self.assertIs(option["default"], False)
+            self.assertFalse(option.get("required"))
+        mcp = json.loads((CLAUDE / ".mcp.json").read_text())["mcpServers"]["spongram"]
+        self.assertEqual(mcp["headers"]["X-Spongram-Personas"], "${user_config.personas}")
         self.assertEqual(
             json.loads((CLAUDE / ".mcp.json").read_text())["mcpServers"]["spongram"]["type"], "http"
         )
-        for command in ("recall", "brain-stats", "brain-graph", "persona"):
+        for command in ("recall", "brain-stats", "brain-graph", "persona", "codemap"):
             self.assertTrue((CLAUDE / "commands" / (command + ".md")).exists())
         hooks = json.loads((CLAUDE / "hooks/hooks.json").read_text())["hooks"]
         self.assertTrue(

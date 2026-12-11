@@ -131,6 +131,14 @@ no longer needed.
 
 ## Memory and code map
 
+Version 0.8.0 leaves personas off by default. Run
+`python3 <plugin-root>/scripts/configure.py --personas on` or ask Codex to
+enable Spongram personas, then start a new session. Use `--personas off` to
+disable them. Reconfiguring without this flag preserves the setting.
+
+Map uploads are explicit. The `code_map_*` MCP tools appear only when the
+brain holds a map.
+
 The common policy is `shared/spongram/memory.md`. Project identity comes from
 `SPONGRAM_PROJECT`, else the nearest `.spongram.json` (`{"project": "<slug>"}`, up
 to the git root), else the git repository's name (worktrees use the main

@@ -31,6 +31,18 @@ def manifest(root, user_config):
 
 
 class OptionTests(unittest.TestCase):
+    def test_boolean_options_use_saved_values_and_manifest_defaults(self):
+        with tempfile.TemporaryDirectory() as root:
+            for key in ("personas", "code_map"):
+                name = "CLAUDE_PLUGIN_OPTION_" + key.upper()
+                with patch.dict(os.environ, {name: ""}):
+                    self.assertFalse(plugin_options.enabled(key, root))
+                    manifest(root, {key: {"type": "boolean", "default": True}})
+                    self.assertTrue(plugin_options.enabled(key, root))
+                for value in ("yes", "True", " ON ", "1", "false", "0", "no", "garbage"):
+                    with patch.dict(os.environ, {name: value}):
+                        self.assertEqual(plugin_options.enabled(key, root), value in ("yes", "True", " ON ", "1"))
+
     def test_saved_value_wins_then_manifest_default(self):
         with tempfile.TemporaryDirectory() as root:
             manifest(root, {"instance_url": {"default": "https://brain.example.test/"}})
@@ -67,9 +79,10 @@ class OptionTests(unittest.TestCase):
             self.assertEqual(plugin_options.instance_url(CLAUDE), "http://127.0.0.1:8091")
 
     def test_hooks_resolve_the_url_through_the_shared_module(self):
-        for hook in ("recall-on-start.sh", "memory-capture.sh", "setup-codemap.sh"):
+        for hook in ("recall-on-start.sh", "memory-capture.sh"):
             text = (CLAUDE / "hooks" / hook).read_text()
             self.assertIn("plugin_options.py", text, hook)
+        self.assertIn("plugin_options.instance_url()", (CLAUDE / "scripts/codemap_hook.py").read_text())
         self.assertTrue((CLAUDE / "lib/plugin_options.py").read_bytes()
                         == (ROOT / "shared/spongram/lib/plugin_options.py").read_bytes())
 
@@ -109,6 +122,8 @@ class _Brain(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         type(self).seen.append((self.path, self.headers.get("Authorization")))
         body = b"[]" if type(self).status == 200 else b'{"detail":"nope"}'
+        if self.path.startswith("/v1/personas/"):
+            body = b'{"slug":"fixture-persona","block":"A fixture persona block"}'
         self.send_response(type(self).status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -131,7 +146,7 @@ class SessionStartTests(unittest.TestCase):
         self.server.shutdown()
         self.server.server_close()
 
-    def run_hook(self, status):
+    def run_hook(self, status, personas=""):
         _Brain.status = status
         with tempfile.TemporaryDirectory() as temp:
             self.home = temp
@@ -140,11 +155,12 @@ class SessionStartTests(unittest.TestCase):
                               "brain_key": {"sensitive": True}})
             env = dict(os.environ, HOME=temp, CLAUDE_PLUGIN_ROOT=str(plugin),
                        CLAUDE_PLUGIN_OPTION_INSTANCE_URL="", CLAUDE_PLUGIN_OPTION_BRAIN_KEY="spt_brain_test",
-                       SPONGRAM_PROJECT="demo", LANG="en_US.UTF-8", LC_ALL="")
+                       CLAUDE_PLUGIN_OPTION_PERSONAS=personas, SPONGRAM_PROJECT="demo", LANG="en_US.UTF-8", LC_ALL="")
             result = subprocess.run(["bash", str(CLAUDE / "hooks/recall-on-start.sh")],
                                     input=json.dumps({"source": "startup", "cwd": temp}),
                                     text=True, capture_output=True, env=env, check=True, timeout=30)
-            self.record = sys.modules["brain_status"].read("demo", home=temp) if "brain_status" in sys.modules else None
+            with patch.dict(os.environ, CLAUDE_PLUGIN_OPTION_PERSONAS=personas):
+                self.record = brain_status.read("demo", home=temp)
         out = json.loads(result.stdout)
         self.banner = out["systemMessage"]
         return out["hookSpecificOutput"]["additionalContext"]
@@ -153,11 +169,20 @@ class SessionStartTests(unittest.TestCase):
         context = self.run_hook(200)
         paths = [path for path, _ in _Brain.seen]
         self.assertIn("/v1/graph/data/episodes?limit=5&project=demo", paths)
+        self.assertFalse(any("/personas/" in path for path in paths))
+        self.assertNotIn("fixture persona", context)
+        self.assertNotIn("persona", self.record)
         self.assertEqual({auth for _, auth in _Brain.seen}, {"Bearer spt_brain_test"})
         self.assertNotIn("unreachable", context)
         # A server without list_project_aliases: say what was loaded, not a total.
         self.assertEqual(self.banner, "Spongram · project demo · 0 recent project memories loaded, 0 global")
         self.assertEqual(self.record["state"], "ok")
+
+    def test_enabled_personas_fetch_and_display_the_active_block(self):
+        context = self.run_hook(200, personas="on")
+        self.assertIn("A fixture persona block", context)
+        self.assertIn("persona fixture-persona", self.banner)
+        self.assertEqual(self.record["persona"], "fixture-persona")
 
     def test_the_banner_gives_the_brain_s_own_counts_and_aliases(self):
         _Brain.aliases = {

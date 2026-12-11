@@ -1,6 +1,6 @@
 ---
 name: spongram-setup
-description: Configure Spongram after installation in Codex on macOS, change its instance or brain key, verify its connection, or remove its Codex connection.
+description: Configure Spongram in Codex on macOS, enable or disable personas, change the instance or brain key, verify the connection, or remove it.
 ---
 
 # Configure Spongram
@@ -8,6 +8,12 @@ description: Configure Spongram after installation in Codex on macOS, change its
 Resolve the plugin root as two directories above this skill directory. Scripts
 ship in `<plugin-root>/scripts/`. Requires macOS, Python 3.10+ and a recent local
 Codex executable (tested with 0.153.4 and 0.154.0).
+
+Personas are off by default. When asked to enable or disable them, run
+`python3 <plugin-root>/scripts/configure.py --personas on` or `--personas off`.
+An existing connection changes its header immediately. Start a new Codex session
+for MCP to use it. The same flag works with initial setup or migration.
+Setup without the flag retains the current setting.
 
 For initial setup or a requested URL/key change, run:
 

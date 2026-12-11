@@ -8,6 +8,7 @@ type Status = {
   state: 'ok' | 'unreachable' | 'unconfigured' | 'pending' | 'unknown'
   canonical?: string
   aliases: string[]
+  persona?: string
   memories?: number
   global?: number
   lang: 'fr' | 'en'
@@ -29,7 +30,7 @@ const WORDS = {
   },
 }
 
-function parse(stdout: string): Status | undefined {
+function parse(stdout: string, personas: boolean): Status | undefined {
   try {
     const raw = JSON.parse(stdout)
     if (!raw || typeof raw.project !== 'string' || !SLUG.test(raw.project)) return undefined
@@ -39,6 +40,7 @@ function parse(stdout: string): Status | undefined {
       state: STATES.includes(raw.state) ? raw.state : 'pending',
       canonical: typeof raw.canonical === 'string' && SLUG.test(raw.canonical) ? raw.canonical : undefined,
       aliases: Array.isArray(raw.aliases) ? raw.aliases.filter((a: unknown) => typeof a === 'string') : [],
+      persona: personas && typeof raw.persona === 'string' && SLUG.test(raw.persona) ? raw.persona : undefined,
       memories: counted ? raw.memories : undefined,
       global: counted ? raw.global : undefined,
       lang: raw.lang === 'fr' ? 'fr' : 'en',
@@ -48,11 +50,13 @@ function parse(stdout: string): Status | undefined {
   }
 }
 
-async function readStatus($: EngineInterface, cwd: string): Promise<Status> {
+async function readStatus($: EngineInterface, cwd: string, personas: boolean): Promise<Status> {
   try {
     const script = $.plugin.root + '/scripts/project_status.py'
-    const result = await $.process.run(['python3', '-Es', script], { cwd, timeoutMs: 2000 })
-    const status = result.exitCode === 0 ? parse(result.stdout.trim()) : undefined
+    const result = await $.process.run(['python3', '-Es', script], {
+      cwd, timeoutMs: 2000, env: { CLAUDE_PLUGIN_OPTION_PERSONAS: String(personas) },
+    })
+    const status = result.exitCode === 0 ? parse(result.stdout.trim(), personas) : undefined
     if (status) return status
   } catch {
     // Surface a missing resolver without reusing another project's status.
@@ -60,12 +64,12 @@ async function readStatus($: EngineInterface, cwd: string): Promise<Status> {
   return { project: '?', state: 'unknown', aliases: [], lang: 'en' }
 }
 
-let cached: { cwd: string; until: number; status: Promise<Status> } | undefined
-async function current($: EngineInterface, force = false) {
+let cached: { cwd: string; personas: boolean; until: number; status: Promise<Status> } | undefined
+async function current($: EngineInterface, personas: boolean, force = false) {
   const cwd = await $.session.cwd()
   const now = await $.clock.now()
-  if (force || !cached || cached.cwd !== cwd || now >= cached.until) {
-    cached = { cwd, until: now + 15000, status: readStatus($, cwd) }
+  if (force || !cached || cached.cwd !== cwd || cached.personas !== personas || now >= cached.until) {
+    cached = { cwd, personas, until: now + 15000, status: readStatus($, cwd, personas) }
   }
   return cached.status
 }
@@ -86,22 +90,24 @@ function asText(s: Status) {
   if (s.canonical && s.canonical !== s.project) line += ` → ${s.canonical}`
   const aliases = aliasList(s)
   if (aliases) line += ` (${w.aliases} ${aliases})`
+  if (s.persona) line += ` · persona ${s.persona}`
   if (s.state === 'ok' && s.memories !== undefined && s.global !== undefined) {
     return `${line} · ${group(s.memories, w.sep)} ${w.memories}, ${group(s.global, w.sep)} ${w.global}`
   }
   return s.state === 'ok' ? line : `${line} · ${w[s.state]}`
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  const personas = options.personas === true
   // commands/project.md also exposes this name on clients without mods.
   on('command.run', { command: 'spongram:project' }, async $ => ({
-    text: asText(await current($, true)), isTextDisplayOnly: true,
+    text: asText(await current($, personas, true)), isTextDisplayOnly: true,
   }))
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
     const { Box, Text } = $.ui.resolve(e)
-    const s = await current($)
+    const s = await current($, personas)
     const w = WORDS[s.lang]
     const aliases = aliasList(s)
 
@@ -116,6 +122,7 @@ export const register: Register = on => {
     if (aliases) {
       parts.push(<Text key="aliases" color="suggestion">{` (${w.aliases} ${aliases})`}</Text>)
     }
+    if (s.persona) parts.push(<Text key="persona" color="subtle">{` · persona ${s.persona}`}</Text>)
     parts.push(<Text key="sep2" color="subtle"> · </Text>)
     if (s.state === 'ok' && s.memories !== undefined && s.global !== undefined) {
       parts.push(

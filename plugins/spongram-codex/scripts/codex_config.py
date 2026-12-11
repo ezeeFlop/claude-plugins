@@ -23,7 +23,11 @@ def executable():
     raise SetupError("Codex executable not found; install or update Codex first")
 
 
-def server_config(instance, credential_account):
+def http_headers(personas):
+    return {"X-Spongram-Client": "codex", "X-Spongram-Personas": "true" if personas else "false"}
+
+
+def server_config(instance, credential_account, personas=False):
     return {
         "url": instance + "/mcp",
         "http_headers_helper": shlex.join([
@@ -31,7 +35,7 @@ def server_config(instance, credential_account):
             str(directory() / "runtime" / "auth_headers.py"),
             json.dumps(credential_account if isinstance(credential_account, dict) else
                        {"kind": "spongram", "account": credential_account}, separators=(",", ":"))]),
-        "http_headers": {"X-Spongram-Client": "codex"},
+        "http_headers": http_headers(personas),
     }
 
 
@@ -44,6 +48,10 @@ def owned(server):
 
 
 class CodexConfig:
+    @property
+    def server(self):
+        return self.config.get("mcp_servers", {}).get("spongram", {})
+
     def __enter__(self):
         self.process = subprocess.Popen(
             [executable(), "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -74,7 +82,7 @@ class CodexConfig:
                     self.version = layer["version"]
                     self.config = layer["config"]
             effective = result["config"].get("mcp_servers", {}).get("spongram")
-            existing = self.config.get("mcp_servers", {}).get("spongram")
+            existing = self.server
             if (existing and not owned(existing)) or (effective and not existing):
                 raise SetupError("An existing spongram MCP configuration is not owned by this setup; it was preserved")
             return self
@@ -102,7 +110,7 @@ class CodexConfig:
                 raise SetupError("Codex configuration service timed out")
 
     def write(self, server):
-        previous = self.config.get("mcp_servers", {}).get("spongram", {})
+        previous = self.server
         if server is not None:
             policies = {k: v for k, v in previous.items() if k in (
                 "enabled", "enabled_tools", "disabled_tools", "tools", "default_tools_approval_mode")}

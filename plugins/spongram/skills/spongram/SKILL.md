@@ -14,10 +14,13 @@ Connection uses the existing Claude `userConfig` (`instance_url`, `brain_key`).
 The SessionStart, Stop, PostToolUse, PreCompact and SessionEnd hooks remain
 Claude-specific; do not run them in Codex.
 
-SessionStart installs the existing git post-commit map refresh and seeds missing
-maps. `SPONGRAM_CODEMAP_DISABLE=1` disables setup; see README for existing hooks.
+Automatic code maps are off by default. Enable `/plugin configure` → Spongram →
+Carte du code for a global default from the next session. Use `/spongram:codemap on`,
+`off` or `status` for one repository. A non-empty `SPONGRAM_CODEMAP_DISABLE` or
+`~/.spongram/codemap/disabled` forces the map off, including for previously installed hooks.
 The `/spongram:recall`, `/spongram:brain-stats`, `/spongram:brain-graph` and
-`/spongram:persona` commands remain available. Persona tone must respect project
+`/spongram:persona` commands remain available. Personas are off by default.
+Enable `/plugin configure` → Spongram → Personas and start a new session. Persona tone must respect project
 and client instructions. See README for automatic capture and its off switch.
 
 ## Shared memory contract / Contrat mémoire commun
@@ -69,7 +72,7 @@ current repository evidence.
 
 Inspect the actual tools/list schema. When `scope` is supported, pass
 `scope={"project":"<slug>"}`; the server includes the current project, global,
-active persona and legacy untagged memories. Otherwise restrict results using
+legacy untagged memories and, when enabled, the active persona. Otherwise restrict results using
 returned project provenance; do not assume an unscoped search is isolated.
 Do not discard results from the other client. Use `scope={"all":true}` only for
 an explicitly requested cross-project search. Never invent unsupported arguments.
@@ -77,7 +80,8 @@ an explicitly requested cross-project search. Never invent unsupported arguments
 ### Shared tools and code map
 
 The HTTP MCP endpoint exposes the same tools to both clients: `add_memory`,
-`search_nodes`, `search_memory_facts`, `get_episodes`, `get_status`, and
+`search_nodes`, `search_memory_facts`, `get_episodes` and `get_status`.
+The `code_map_*` tools appear only when the brain holds a map:
 `code_map_query`, `code_map_neighbors`, `code_map_god_nodes`,
 `code_map_shortest_path`, `code_map_stats`. Discover additional tools from the
 server. When it exposes them (Spongram 1.17.0 or later), `list_project_aliases`,

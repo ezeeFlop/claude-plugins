@@ -304,7 +304,7 @@ class SetupCodemapWorktree(unittest.TestCase):
         )
         home = self.tmp_path / "home"
         home.mkdir()
-        env = dict(os.environ, HOME=str(home), SPONGRAM_CODEMAP_SKIP_BUILD="1")
+        env = dict(os.environ, HOME=str(home), CLAUDE_PLUGIN_OPTION_CODE_MAP="true", SPONGRAM_CODEMAP_SKIP_BUILD="1")
         r = subprocess.run(
             ["bash", str(HOOKS / "setup-codemap.sh")],
             input=json.dumps({"source": "startup", "cwd": str(worktree)}),
@@ -324,7 +324,7 @@ class SetupCodemapWorktree(unittest.TestCase):
         )
         home = self.tmp_path / "home"
         home.mkdir()
-        env = dict(os.environ, HOME=str(home), SPONGRAM_CODEMAP_SKIP_BUILD="1")
+        env = dict(os.environ, HOME=str(home), CLAUDE_PLUGIN_OPTION_CODE_MAP="true", SPONGRAM_CODEMAP_SKIP_BUILD="1")
         r = subprocess.run(
             ["bash", str(HOOKS / "setup-codemap.sh")],
             input=json.dumps({"source": "startup", "cwd": str(main_repo)}),
@@ -448,7 +448,7 @@ class OldGitFallback(unittest.TestCase):
         )
         home = self.tmp_path / "home"
         home.mkdir()
-        env = _old_git_env(self.tmp_path, mode, HOME=str(home), SPONGRAM_CODEMAP_SKIP_BUILD="1")
+        env = _old_git_env(self.tmp_path, mode, HOME=str(home), CLAUDE_PLUGIN_OPTION_CODE_MAP="true", SPONGRAM_CODEMAP_SKIP_BUILD="1")
         r = subprocess.run(
             ["bash", str(HOOKS / "setup-codemap.sh")],
             input=json.dumps({"source": "startup", "cwd": str(main_repo)}),
@@ -475,7 +475,7 @@ class OldGitFallback(unittest.TestCase):
         )
         home = self.tmp_path / "home"
         home.mkdir()
-        env = _old_git_env(self.tmp_path, mode, HOME=str(home), SPONGRAM_CODEMAP_SKIP_BUILD="1")
+        env = _old_git_env(self.tmp_path, mode, HOME=str(home), CLAUDE_PLUGIN_OPTION_CODE_MAP="true", SPONGRAM_CODEMAP_SKIP_BUILD="1")
         r = subprocess.run(
             ["bash", str(HOOKS / "setup-codemap.sh")],
             input=json.dumps({"source": "startup", "cwd": str(worktree)}),
@@ -494,16 +494,6 @@ class OldGitFallback(unittest.TestCase):
 
     def test_old_git_setup_codemap_worktree_abstains_echo(self):
         self._setup_worktree_abstains("echo")
-
-
-class HooksShipTheWorktreeBailOut(unittest.TestCase):
-    def test_hooks_ship_the_worktree_bail_out(self):
-        for path in (HOOKS / "post-commit.sh", HOOKS / "setup-codemap.sh"):
-            text = path.read_text(encoding="utf-8")
-            self.assertIn("--git-dir", text, f"{path} does not distinguish --git-dir (D8)")
-            self.assertIn("--git-common-dir", text, f"{path} does not use --git-common-dir (D8)")
-            self.assertIn("GIT_DIR_ABS", text)
-            self.assertIn("GIT_COMMON_DIR", text)
 
 
 if __name__ == "__main__":

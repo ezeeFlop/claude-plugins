@@ -82,8 +82,10 @@ if [ "$recall_status" = "ok" ]; then
     "$PROXY/v1/codemap/data/minimap" 2>/dev/null) || codemap_minimap='{}'
   global_episodes=$(curl -sS --max-time 3 ${auth_args[@]+"${auth_args[@]}"} \
     "$PROXY/v1/graph/data/episodes?limit=5&project=global" 2>/dev/null) || global_episodes='[]'
-  persona_json=$(curl -sS --max-time 3 ${auth_args[@]+"${auth_args[@]}"} \
-    "$PROXY/v1/personas/data/active?variant=code" 2>/dev/null) || persona_json='{}'
+  if [ "$(python3 -Es "$SELF_DIR/../lib/plugin_options.py" personas)" = true ]; then
+    persona_json=$(curl -fsS --max-time 3 ${auth_args[@]+"${auth_args[@]}"} \
+      "$PROXY/v1/personas/data/active?variant=code" 2>/dev/null) || persona_json='{}'
+  fi
   if [ -n "$status_pid" ]; then
     wait "$status_pid" 2>/dev/null
     status_json=$(cat "$status_file" 2>/dev/null) || status_json='null'
@@ -112,9 +114,12 @@ try:
 except Exception:
     counts = None
 try:
-    persona_block = (json.loads(persona_raw) or {}).get("block") or ""
+    active = json.loads(persona_raw) or {}
+    persona_block = active["block"] if isinstance(active.get("block"), str) else ""
+    details = active.get("persona")
+    persona = details.get("slug") if isinstance(details, dict) else active.get("slug")
 except Exception:
-    persona_block = ""
+    persona_block, persona = "", None
 
 LOCALES = {
     "fr": {
@@ -125,7 +130,7 @@ LOCALES = {
         "section_rules": "## Règles strictes — taggage et scoping de la mémoire",
         "rule_tag": "À CHAQUE appel `add_memory`, incluez ces tags dans le champ `source_description`, dans cet ordre, séparés par des espaces :",
         "rule_tag_footer": "Cela permet de filtrer la mémoire par projet et d'éviter le bruit cross-projet.",
-        "rule_scope": "Si l'outil accepte `scope`, à CHAQUE `search_nodes` / `search_memory_facts`, passe `scope.project={slug}` : le serveur garde ce projet, `project=global`, la persona active et les souvenirs non tagués, et écarte les autres projets. `scope.all=true` UNIQUEMENT si l'utilisateur demande une recherche cross-projet. Si `_spongram.filtered` > 0 sans résultat utile, propose-la. Sinon, garde par défaut le projet courant et `global`.",
+        "rule_scope": "Si l'outil accepte `scope`, à CHAQUE `search_nodes` / `search_memory_facts`, passe `scope.project={slug}` : le serveur garde ce projet, `project=global` et les souvenirs non tagués, et écarte les autres projets. `scope.all=true` UNIQUEMENT si l'utilisateur demande une recherche cross-projet. Si `_spongram.filtered` > 0 sans résultat utile, propose-la. Sinon, garde par défaut le projet courant et `global`.",
         "rule_global": "Pour `add_memory` : un fait spécifique à CE projet → `project={slug}` (+ repo/branch) ; un fait personnel/transverse → `project=global` (rappelé depuis TOUS vos projets, y compris Claude Desktop).",
         "continuity_for": "## Continuité mémoire — derniers épisodes pour `{slug}`",
         "continuity_fallback": "## Continuité mémoire — pas d'épisode pour `{slug}` encore, voici les {n} plus récents",
@@ -147,7 +152,7 @@ LOCALES = {
         "section_rules": "## Strict rules — memory tagging and scoping",
         "rule_tag": "On EVERY `add_memory` call, include these tags in the `source_description` field, in this order, space-separated:",
         "rule_tag_footer": "This makes it possible to filter memory by project and avoid cross-project noise.",
-        "rule_scope": "If the tool accepts `scope`, on EVERY `search_nodes` / `search_memory_facts`, pass `scope.project={slug}`: the server keeps this project, `project=global`, the active persona and untagged memories, and drops other projects. Use `scope.all=true` ONLY when the user explicitly asks for a cross-project search. If `_spongram.filtered` > 0 and nothing useful came back, offer one. Otherwise, default to the current project and `global`.",
+        "rule_scope": "If the tool accepts `scope`, on EVERY `search_nodes` / `search_memory_facts`, pass `scope.project={slug}`: the server keeps this project, `project=global`, and untagged memories, and drops other projects. Use `scope.all=true` ONLY when the user explicitly asks for a cross-project search. If `_spongram.filtered` > 0 and nothing useful came back, offer one. Otherwise, default to the current project and `global`.",
         "rule_global": "For `add_memory`: a fact specific to THIS project → `project={slug}` (+ repo/branch); a personal/cross-cutting fact → `project=global` (recalled from ALL your projects, including Claude Desktop).",
         "continuity_for": "## Memory continuity — latest episodes for `{slug}`",
         "continuity_fallback": "## Memory continuity — no episode for `{slug}` yet, here are the {n} most recent",
@@ -267,7 +272,10 @@ else:
 try:
     sys.path.insert(0, lib_dir)
     import brain_status
-    brain_status.write(slug, {"ok": "ok", "failed": "unreachable"}.get(recall_status, "unconfigured"), counts)
+    if brain_status.persona_slug(persona):
+        banner += f" · persona {persona}"
+    brain_status.write(slug, {"ok": "ok", "failed": "unreachable"}.get(recall_status, "unconfigured"),
+                       counts, persona=persona)
 except Exception:
     pass
 print(json.dumps({

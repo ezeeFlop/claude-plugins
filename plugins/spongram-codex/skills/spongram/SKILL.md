@@ -28,6 +28,11 @@ Trusted local hooks identify the project at session start and fetch relevant pro
 remembering, write a concise durable summary through `add_memory` when authorized.
 Recall and statistics use MCP tools; the Claude slash commands are not installed.
 
+Personas are off by default. To enable them, run
+`python3 <plugin-root>/scripts/configure.py --personas on` and start a new
+session. Use `--personas off` to disable them. Reconfiguring the connection
+without this flag keeps the current setting.
+
 For an authorized map upload, run `python3 <plugin-root>/scripts/codemap.py build
 <repository-root>` (or `update`). It uses the shared extractor and reads the key
 from the macOS Keychain without exposing it to the agent. Install graphifyy==0.8.35 in a dedicated
@@ -83,7 +88,7 @@ current repository evidence.
 
 Inspect the actual tools/list schema. When `scope` is supported, pass
 `scope={"project":"<slug>"}`; the server includes the current project, global,
-active persona and legacy untagged memories. Otherwise restrict results using
+legacy untagged memories and, when enabled, the active persona. Otherwise restrict results using
 returned project provenance; do not assume an unscoped search is isolated.
 Do not discard results from the other client. Use `scope={"all":true}` only for
 an explicitly requested cross-project search. Never invent unsupported arguments.
@@ -91,7 +96,8 @@ an explicitly requested cross-project search. Never invent unsupported arguments
 ### Shared tools and code map
 
 The HTTP MCP endpoint exposes the same tools to both clients: `add_memory`,
-`search_nodes`, `search_memory_facts`, `get_episodes`, `get_status`, and
+`search_nodes`, `search_memory_facts`, `get_episodes` and `get_status`.
+The `code_map_*` tools appear only when the brain holds a map:
 `code_map_query`, `code_map_neighbors`, `code_map_god_nodes`,
 `code_map_shortest_path`, `code_map_stats`. Discover additional tools from the
 server. When it exposes them (Spongram 1.17.0 or later), `list_project_aliases`,

@@ -7,7 +7,8 @@ const OPTIONS = { options: { brain_key: 'fixture-only' } }
 const PROPS = { bodyColumns: 120, maxRows: 10, isCollapsed: false, hasSurvey: false, isWorking: false,
                 scroll: { offset: 0, bodyRows: 9 }, view: {} }
 
-type On = Parameters<Parameters<typeof test>[2]>[1]
+type TestBody = NonNullable<Parameters<typeof test>[2]>
+type On = Parameters<TestBody>[1]
 
 function answer(on: On, status: () => object, seen?: (cwd: string | undefined) => void) {
   on('process.run', (_, e) => {
@@ -17,11 +18,11 @@ function answer(on: On, status: () => object, seen?: (cwd: string | undefined) =
   })
 }
 
-const band = async ($: Parameters<Parameters<typeof test>[2]>[0]) => JSON.stringify(await $.ui.render({
+const band = async ($: Parameters<TestBody>[0]) => JSON.stringify(await $.ui.render({
   component: 'AbovePrompt', requestId: 'band', surface: 'terminal', props: PROPS,
 }))
 
-const command = async ($: Parameters<Parameters<typeof test>[2]>[0]) => (await $.command.run({
+const command = async ($: Parameters<TestBody>[0]) => (await $.command.run({
   command: 'spongram:project', args: '', origin: { kind: 'composer' },
   presentation: { columns: 90, isFullscreen: true },
 })).text
@@ -89,4 +90,20 @@ test('a malformed answer never shows another project', OPTIONS, async ($, on) =>
 
   expect(await band($)).toContain('"unknown project"')
   expect(await command($)).toBe('Spongram · unknown project')
+})
+
+test('a stale persona is hidden in the band and command by default', OPTIONS, async ($, on) => {
+  mock.clock(on)
+  on('session.cwd', () => ({ value: '/projects/demo' }))
+  answer(on, () => ({ project: 'demo', state: 'ok', persona: 'writing', lang: 'en' }))
+  expect(await band($)).not.toContain('writing')
+  expect(await command($)).toBe('Spongram · project demo')
+})
+
+test('an opted-in session can show the persona', { options: { ...OPTIONS.options, personas: true } }, async ($, on) => {
+  mock.clock(on)
+  on('session.cwd', () => ({ value: '/projects/demo' }))
+  answer(on, () => ({ project: 'demo', state: 'ok', persona: 'writing', lang: 'en' }))
+  expect(await band($)).toContain('persona writing')
+  expect(await command($)).toBe('Spongram · project demo · persona writing')
 })

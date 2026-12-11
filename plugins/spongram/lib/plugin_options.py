@@ -39,9 +39,15 @@ def option(key, root=None):
         if spec.get("sensitive"):
             return ""
         default = spec.get("default", "")
+        if isinstance(default, bool):
+            return str(default).lower()
         return default.strip() if isinstance(default, str) else ""
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return ""
+
+
+def enabled(key, root=None):
+    return option(key, root).lower() in {"true", "1", "on", "yes"}
 
 
 def instance_url(root=None):
@@ -61,3 +67,5 @@ if __name__ == "__main__":
     # Shell hooks: PROXY=$(python3 -Es lib/plugin_options.py instance_url)
     if sys.argv[1:] == ["instance_url"]:
         print(instance_url())
+    elif sys.argv[1:] in (["code_map"], ["personas"]):
+        print(str(enabled(sys.argv[1])).lower())
