@@ -126,7 +126,11 @@ Client tags identify provenance and never partition recall.
 On opening or resuming a session the plugin identifies Spongram as long-term memory and
 names the project. A line shown to you at startup gives the project and whether the brain
 answered: `Spongram · project <slug> · <n> project memories, <g> global`, or
-`memory unreachable`.
+`memory unreachable`. The counts are the brain's own, read once at startup through
+`list_project_aliases`: the project's episodes, its aliases' included (named in the line),
+and the `global` ones. Before 0.7.2 this line printed how many episodes the recall had
+loaded, five at most. A server without `list_project_aliases` gets
+`<n> recent project memories loaded` instead of a total.
 
 Claude Code exports a plugin option to hooks only once a value has been saved: an
 instance URL left at its default reached the MCP server but not the hooks, which then
@@ -149,10 +153,13 @@ available.
 
 ## Project in Claude Code
 
-The mod shows `Spongram · <project>` above the prompt alongside other mods. Type
-`/spongram:project` to refresh it immediately and print the project in the transcript.
-Both use the same local resolver as memory recall, including project overrides and
-linked worktrees. A question mark means the local resolver could not run. The label
-identifies the memory scope. The mod does not contact the server or change your
-status line settings. On clients without mods the command remains available as a
+The mod shows a line above the prompt alongside other mods: `◆ Spongram`, the project,
+its canonical project and aliases when it has some, then the number of project and
+`global` memories with a green dot, or in red `memory unreachable`, in yellow
+`no instance · /plugin`. Type `/spongram:project` to refresh it immediately and print the
+same line in the transcript. Both use the same local resolver as memory recall, including
+project overrides and linked worktrees. `unknown project` means the local resolver could
+not run. The counts come from a small record the startup hook writes in
+`~/.spongram/status/<project>.json` (no key, no memory content): the mod does not contact
+the server or change your status line settings. On clients without mods the command remains available as a
 regular plugin command. See the [Claude Code mod reference](https://code.claude.com/docs/en/plugins/mods/reference).

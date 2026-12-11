@@ -20,6 +20,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 CLAUDE = ROOT / "plugins/spongram"
 sys.path.insert(0, str(ROOT / "shared/spongram/lib"))
+import brain_status
 import plugin_options
 import task_recall as recall
 
@@ -76,6 +77,34 @@ class OptionTests(unittest.TestCase):
 class _Brain(http.server.BaseHTTPRequestHandler):
     status = 200
     seen = []
+    mcp = []
+    # What list_project_aliases answers; None: a server without the tool.
+    aliases = None
+
+    def do_POST(self):
+        message = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+        type(self).mcp.append(message.get("method"))
+        if message.get("method") == "initialize":
+            result = {"protocolVersion": "2025-03-26", "capabilities": {}, "serverInfo": {"name": "t"}}
+        elif message.get("method") == "tools/call" and type(self).aliases is not None:
+            result = {"content": [{"type": "text", "text": json.dumps(type(self).aliases)}]}
+        elif message.get("method") == "tools/call":
+            result = {"isError": True, "content": [{"type": "text", "text": "Unknown tool"}]}
+        else:
+            self.send_response(202)
+            self.end_headers()
+            return
+        body = json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": result}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Mcp-Session-Id", "s1")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_DELETE(self):
+        self.send_response(200)
+        self.end_headers()
 
     def do_GET(self):
         type(self).seen.append((self.path, self.headers.get("Authorization")))
@@ -93,6 +122,8 @@ class _Brain(http.server.BaseHTTPRequestHandler):
 class SessionStartTests(unittest.TestCase):
     def setUp(self):
         _Brain.seen = []
+        _Brain.mcp = []
+        _Brain.aliases = None
         self.server = http.server.HTTPServer(("127.0.0.1", 0), _Brain)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
@@ -103,6 +134,7 @@ class SessionStartTests(unittest.TestCase):
     def run_hook(self, status):
         _Brain.status = status
         with tempfile.TemporaryDirectory() as temp:
+            self.home = temp
             plugin = Path(temp) / "plugin"
             manifest(plugin, {"instance_url": {"default": f"http://127.0.0.1:{self.server.server_port}"},
                               "brain_key": {"sensitive": True}})
@@ -112,6 +144,7 @@ class SessionStartTests(unittest.TestCase):
             result = subprocess.run(["bash", str(CLAUDE / "hooks/recall-on-start.sh")],
                                     input=json.dumps({"source": "startup", "cwd": temp}),
                                     text=True, capture_output=True, env=env, check=True, timeout=30)
+            self.record = sys.modules["brain_status"].read("demo", home=temp) if "brain_status" in sys.modules else None
         out = json.loads(result.stdout)
         self.banner = out["systemMessage"]
         return out["hookSpecificOutput"]["additionalContext"]
@@ -122,7 +155,23 @@ class SessionStartTests(unittest.TestCase):
         self.assertIn("/v1/graph/data/episodes?limit=5&project=demo", paths)
         self.assertEqual({auth for _, auth in _Brain.seen}, {"Bearer spt_brain_test"})
         self.assertNotIn("unreachable", context)
-        self.assertEqual(self.banner, "Spongram · project demo · 0 project memories, 0 global")
+        # A server without list_project_aliases: say what was loaded, not a total.
+        self.assertEqual(self.banner, "Spongram · project demo · 0 recent project memories loaded, 0 global")
+        self.assertEqual(self.record["state"], "ok")
+
+    def test_the_banner_gives_the_brain_s_own_counts_and_aliases(self):
+        _Brain.aliases = {
+            "aliases": {"demo": ["Demo-Old", "demo-v1"]},
+            "projects": [{"project": "demo", "episodes": 423}, {"project": "Demo-Old", "episodes": 7},
+                         {"project": "demo-v1", "episodes": 2}, {"project": "global", "episodes": 539},
+                         {"project": "other", "episodes": 900}],
+        }
+        self.run_hook(200)
+        self.assertIn("tools/call", _Brain.mcp)
+        self.assertEqual(self.banner,
+                         "Spongram · project demo (aliases: Demo-Old, demo-v1) · 432 project memories, 539 global")
+        self.assertEqual(self.record, {**self.record, "state": "ok", "memories": 432, "global": 539,
+                                       "canonical": "demo", "aliases": ["Demo-Old", "demo-v1"]})
 
     def test_a_refused_recall_is_said_and_not_retried_five_times(self):
         context = self.run_hook(401)
@@ -130,7 +179,9 @@ class SessionStartTests(unittest.TestCase):
         self.assertIn("scope.project=demo", context)
         self.assertIn("project=demo", context)
         self.assertEqual(len(_Brain.seen), 1)
+        self.assertEqual(_Brain.mcp, [], "no count is asked of a brain that refused the recall")
         self.assertEqual(self.banner, "Spongram · project demo · memory unreachable (automatic recall failed)")
+        self.assertEqual(self.record["state"], "unreachable")
 
 
 class UnconfiguredProfileTests(unittest.TestCase):

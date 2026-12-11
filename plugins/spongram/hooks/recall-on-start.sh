@@ -66,7 +66,16 @@ if [ -n "$PROXY" ]; then
       project_episodes='[]'; recall_status="failed"; }
 fi
 # Down or refusing the key: do not wait 3 s more on each remaining call.
+status_json='null'
+status_pid=""
 if [ "$recall_status" = "ok" ]; then
+  # What the brain really holds for this project (counts, aliases), asked in
+  # parallel with the calls below so the session does not start any later.
+  status_file=$(mktemp "${TMPDIR:-/tmp}/spongram-status.XXXXXX" 2>/dev/null) || status_file=""
+  if [ -n "$status_file" ]; then
+    python3 -Es "$SELF_DIR/../lib/brain_status.py" claude-code "$project_slug" > "$status_file" 2>/dev/null &
+    status_pid=$!
+  fi
   fallback_episodes=$(curl -sS --max-time 3 ${auth_args[@]+"${auth_args[@]}"} \
     "$PROXY/v1/graph/data/episodes?limit=3" 2>/dev/null) || fallback_episodes='[]'
   codemap_minimap=$(curl -sS --max-time 3 ${auth_args[@]+"${auth_args[@]}"} \
@@ -75,6 +84,11 @@ if [ "$recall_status" = "ok" ]; then
     "$PROXY/v1/graph/data/episodes?limit=5&project=global" 2>/dev/null) || global_episodes='[]'
   persona_json=$(curl -sS --max-time 3 ${auth_args[@]+"${auth_args[@]}"} \
     "$PROXY/v1/personas/data/active?variant=code" 2>/dev/null) || persona_json='{}'
+  if [ -n "$status_pid" ]; then
+    wait "$status_pid" 2>/dev/null
+    status_json=$(cat "$status_file" 2>/dev/null) || status_json='null'
+  fi
+  [ -n "$status_file" ] && rm -f "$status_file"
 fi
 
 # Locale for the injected strings: FR when the shell locale is French, else EN.
@@ -84,11 +98,19 @@ case "${LANG:-}${LC_ALL:-}" in fr*|FR*) lang="fr" ;; esac
 # Emit additionalContext. Even if episode fetches failed, we still emit the
 # project context block — that's the most important part for proper tagging.
 python3 - "$project_slug" "$repo_owner_name" "$branch" "$cwd" \
-  "$project_episodes" "$fallback_episodes" "$global_episodes" "$codemap_minimap" "$lang" "$persona_json" "$recall_status" <<'PY' 2>/dev/null || exit 0
+  "$project_episodes" "$fallback_episodes" "$global_episodes" "$codemap_minimap" "$lang" "$persona_json" "$recall_status" \
+  "$status_json" "$SELF_DIR/../lib" <<'PY' 2>/dev/null || exit 0
 import json, sys
 slug, repo, branch, cwd, proj_raw, fallback_raw, global_raw, minimap_raw, lang = sys.argv[1:10]
 persona_raw = sys.argv[10] if len(sys.argv) > 10 else "{}"
 recall_status = sys.argv[11] if len(sys.argv) > 11 else "none"
+status_raw = sys.argv[12] if len(sys.argv) > 12 else "null"
+lib_dir = sys.argv[13] if len(sys.argv) > 13 else ""
+try:
+    counts = json.loads(status_raw)
+    counts = counts if isinstance(counts, dict) and isinstance(counts.get("memories"), int) else None
+except Exception:
+    counts = None
 try:
     persona_block = (json.loads(persona_raw) or {}).get("block") or ""
 except Exception:
@@ -109,7 +131,9 @@ LOCALES = {
         "continuity_fallback": "## Continuité mémoire — pas d'épisode pour `{slug}` encore, voici les {n} plus récents",
         "continuity_global": "## Mémoire globale — faits valables pour tous vos projets (`project=global`)",
         "section_codemap": "## Carte du code (Spongram code-map)",
-        "banner_ok": "Spongram · projet {slug} · {n} souvenirs du projet, {g} globaux",
+        "banner_ok": "Spongram · projet {slug}{alias} · {n} souvenirs du projet, {g} globaux",
+        "banner_loaded": "Spongram · projet {slug} · {n} souvenirs récents du projet chargés, {g} globaux",
+        "aliases": " (alias : {names})",
         "banner_failed": "Spongram · projet {slug} · mémoire injoignable (rappel automatique en échec)",
         "banner_none": "Spongram · projet {slug} · instance non configurée (/plugin pour saisir la clé)",
         "recall_failed": "## Mémoire Spongram injoignable au démarrage\n\nLe rappel automatique de cette session a échoué (instance injoignable ou clé refusée). Avant de vous appuyer sur une décision, une procédure ou une préférence passée, appelez vous-même `search_memory_facts` avec `scope.project={slug}` ; si l'outil échoue aussi, dites-le.",
@@ -129,7 +153,9 @@ LOCALES = {
         "continuity_fallback": "## Memory continuity — no episode for `{slug}` yet, here are the {n} most recent",
         "continuity_global": "## Global memory — facts valid across all your projects (`project=global`)",
         "section_codemap": "## Code map (Spongram code-map)",
-        "banner_ok": "Spongram · project {slug} · {n} project memories, {g} global",
+        "banner_ok": "Spongram · project {slug}{alias} · {n} project memories, {g} global",
+        "banner_loaded": "Spongram · project {slug} · {n} recent project memories loaded, {g} global",
+        "aliases": " (aliases: {names})",
         "banner_failed": "Spongram · project {slug} · memory unreachable (automatic recall failed)",
         "banner_none": "Spongram · project {slug} · no instance configured (/plugin to enter the key)",
         "recall_failed": "## Spongram memory unreachable at session start\n\nThe automatic recall for this session failed (instance unreachable or key refused). Before relying on a past decision, procedure or preference, call `search_memory_facts` with `scope.project={slug}` yourself; if the tool fails too, say so.",
@@ -220,12 +246,30 @@ if minimap_text:
 ctx = "\n".join(lines)
 # One line the USER sees at session start (the context above is for the model):
 # which project the brain files this session under, and whether it answered.
-if recall_status == "ok":
-    banner = s["banner_ok"].format(slug=slug, n=len(project_eps), g=len(global_eps))
+# The counts are the brain's own (list_project_aliases): until 0.7.2 this line
+# printed how many episodes the recall above had fetched, five at most.
+if recall_status == "ok" and counts:
+    alias = ""
+    if counts.get("canonical") and counts["canonical"] != slug:
+        alias = f" → {counts['canonical']}"
+    names = [a for a in counts.get("aliases") or [] if a != slug]
+    if names:
+        shown = ", ".join(names[:3]) + (f" +{len(names) - 3}" if len(names) > 3 else "")
+        alias += s["aliases"].format(names=shown)
+    banner = s["banner_ok"].format(slug=slug, alias=alias, n=counts["memories"], g=counts["global"])
+elif recall_status == "ok":
+    banner = s["banner_loaded"].format(slug=slug, n=len(project_eps), g=len(global_eps))
 elif recall_status == "failed":
     banner = s["banner_failed"].format(slug=slug)
 else:
     banner = s["banner_none"].format(slug=slug)
+# What the status line mod shows: no secret, no network on its side.
+try:
+    sys.path.insert(0, lib_dir)
+    import brain_status
+    brain_status.write(slug, {"ok": "ok", "failed": "unreachable"}.get(recall_status, "unconfigured"), counts)
+except Exception:
+    pass
 print(json.dumps({
     "systemMessage": banner,
     "hookSpecificOutput": {

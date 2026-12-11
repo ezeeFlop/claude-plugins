@@ -94,12 +94,24 @@ def rpc_result(response, ident):
 
 
 def search(url, key, client, project, query, open_url=None):
+    result = call_tool(url, key, client, "search_memory_facts", {
+        "query": query, "scope": {"project": project}, "max_facts": 5}, open_url=open_url)
+    if result.get("isError"):
+        return []
+    for item in result.get("content", []):
+        if item.get("type") == "text":
+            return scoped_facts(json.loads(item["text"]), project)
+    return []
+
+
+def call_tool(url, key, client, name, arguments, open_url=None, seconds=6.0):
+    """One MCP tool call over a fresh session; the raw ``tools/call`` result."""
     target = urlsplit(url)
     local = target.hostname in {"localhost", "127.0.0.1", "::1"}
     if (target.scheme != "https" and not (local and target.scheme == "http")) or not target.hostname or target.username is not None or target.query or target.fragment:
         raise ValueError("Invalid instance URL")
     open_url = open_url or urllib.request.build_opener(NoRedirect).open
-    deadline = time.monotonic() + 6.0
+    deadline = time.monotonic() + seconds
     headers = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json",
                "X-Spongram-Client": client}
     if key:
@@ -123,17 +135,10 @@ def search(url, key, client, project, query, open_url=None):
 
     try:
         init = request("initialize", 1, {"protocolVersion": "2025-03-26", "capabilities": {},
-                       "clientInfo": {"name": "spongram-task-recall", "version": "0.7.1"}})
+                       "clientInfo": {"name": "spongram-task-recall", "version": "0.7.2"}})
         headers["MCP-Protocol-Version"] = init["protocolVersion"]
         request("notifications/initialized")
-        result = request("tools/call", 2, {"name": "search_memory_facts", "arguments": {
-            "query": query, "scope": {"project": project}, "max_facts": 5}})
-        if result.get("isError"):
-            return []
-        for item in result.get("content", []):
-            if item.get("type") == "text":
-                return scoped_facts(json.loads(item["text"]), project)
-        return []
+        return request("tools/call", 2, {"name": name, "arguments": arguments})
     finally:
         if headers.get("Mcp-Session-Id"):
             try:
