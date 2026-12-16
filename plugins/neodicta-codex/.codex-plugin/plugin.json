@@ -1,0 +1,21 @@
+{
+  "name": "neodicta-codex",
+  "version": "1.0.0",
+  "description": "Read NeoDicta meetings, search transcripts and review slide text or images on request. Requires NeoDicta on macOS and explicit assistant access.",
+  "author": { "name": "Sponge Theory" },
+  "homepage": "https://neodicta.sponge-theory.ai/assistants",
+  "mcpServers": "./.mcp.json",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "NeoDicta",
+    "shortDescription": "Meeting transcripts and captured slides",
+    "developerName": "Sponge Theory",
+    "category": "Productivity",
+    "capabilities": ["Read"],
+    "logo": "./assets/icon.png",
+    "defaultPrompt": [
+      "List my recent NeoDicta meetings.",
+      "Find the slides from my latest meeting and summarize the decisions."
+    ]
+  }
+}

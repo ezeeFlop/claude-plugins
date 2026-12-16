@@ -47,7 +47,11 @@ If you had connected NeoDicta by hand with `claude mcp add … neodicta-mcp`, re
 
 ## What Claude can read
 
-Five tools, all read-only:
+NeoDicta 0.24.0 offers eight read-only tools. Slide access is off by default. Enable it separately in **Settings → Meetings → Assistants**. This applies to every connected assistant. A provider may receive the content you request, including an entire shared window.
+
+- `list_slides` takes a meeting `id` and returns slide IDs, OCR excerpts and time intervals in seconds.
+- `search_slides` takes `id` and `query`. Both list and search support `page` and `limit` (1–50, default 20). Pass back `nextPage` until absent.
+- `get_slide` takes `id` and `slideId` for full text and all intervals. Set `format` to `image` to also receive a PNG. A meeting without slides returns an empty list.
 
 - `list_meetings`: your meetings whose transcript is ready, newest first: title, source, start,
   duration, language, the speakers' names. Filters: `before`, `after` (a date alone, such as

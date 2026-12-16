@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "neodicta": {
+      "command": "/bin/sh",
+      "args": ["./launch-neodicta-mcp.sh"],
+      "cwd": "."
+    }
+  }
+}
