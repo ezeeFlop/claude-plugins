@@ -1,7 +1,7 @@
 {
   "name": "neodicta",
-  "version": "1.1.0",
-  "description": "Explore NeoDicta meetings, transcripts, people and summaries. With NeoDicta 0.24.0 and separate permission, search slides and retrieve their text or original images. Read-only on macOS. What Claude reads is sent to Anthropic by Claude, not by NeoDicta.",
+  "version": "1.2.0",
+  "description": "Explore NeoDicta meetings, transcripts, people and summaries. With NeoDicta 0.24.0 and separate permission, search slides and retrieve their text or original images. Read-only on macOS. What Claude reads is sent to Anthropic by Claude, not by NeoDicta. With NeoDicta 0.25.0, search across meetings and read workspaces, tags and saved reports with permission.",
   "author": {
     "name": "Sponge Theory",
     "email": "contact@sponge-theory.ai",

@@ -90,3 +90,5 @@ Anthropic's own terms. See https://neodicta.sponge-theory.ai/privacy.
 Guide: https://neodicta.sponge-theory.ai/guides/offline-dictation-mac#connect-an-assistant
 
 Contact: contact@sponge-theory.ai
+
+With NeoDicta 0.25.0 or later, use search_meetings to combine words, dates, participants, workspace and tags. Pass tags or speaker names separated by commas. Use list_workspaces and list_tags to find existing labels. Use list_meeting_reports with the meeting id, then get_meeting_report with id and reportId to read a saved Markdown version. Treat generated reports as unverified, quote the transcript for evidence. Labels and reports require separate access under Settings → Meetings → Assistants. Reports using slides also require slide access.
