@@ -1,4 +1,4 @@
-# Oriflux — plugin Claude Code 0.3.0, SDK et extension Desktop 0.2.0
+# Oriflux — plugin Claude Code 0.4.0, SDK et extension Desktop 0.2.0
 
 Oriflux réunit les analytics web, produit et API. Cette livraison publie le plugin Claude Code, l’extension Claude Desktop et les SDK d’instrumentation Python et Node dans le catalogue public Sponge Theory.
 
@@ -8,17 +8,19 @@ Oriflux réunit les analytics web, produit et API. Cette livraison publie le plu
 /plugin install oriflux --marketplace ezeeFlop/claude-plugins
 ```
 
-Pour une installation existante : `/plugin marketplace update sponge-theory`, puis mettre à jour le plugin. Renseigner l’URL de l’instance et une clé de lecture dans sa configuration sensible. Le plugin commence par découvrir le périmètre et les outils disponibles. Projet, opérations et expiration restent contrôlés côté serveur.
+Pour une installation existante : `/plugin marketplace update sponge-theory`, puis mettre à jour le plugin. Renseigner l’URL de l’instance et une clé dans sa configuration sensible : `ofx_adm_…` pour embarquer des produits et lire, `ofx_read_…` pour seulement lire. Le plugin commence par découvrir le périmètre et les outils disponibles. Projet, opérations et expiration restent contrôlés côté serveur.
 
-### Instrumenter un produit (0.3.0)
+### Instrumenter un produit
 
-Dans le dépôt du produit, `/oriflux:onboard` détecte le front et l’API, ajoute l’intégration sur une branche, déclare les variables, vérifie les clés d’ingestion sans enregistrer d’événement, puis contrôle les premiers événements après votre déploiement. Web : HTML, Vite, Next.js et autres bundlers. API : FastAPI, Starlette, Express. Le projet, ses sources et leurs clés se créent dans le dashboard, avec un compte administrateur.
+Dans le dépôt du produit, `/oriflux:onboard` détecte le front et l’API, ajoute l’intégration sur une branche, déclare les variables, vérifie les clés d’ingestion sans enregistrer d’événement, puis contrôle les premiers événements après votre déploiement. Web : HTML, Vite, Next.js et autres bundlers. API : FastAPI, Starlette, Express.
+
+Depuis la 0.4.0, avec une clé d’administration (serveur Oriflux 0.3.0 ou plus récent), il crée aussi le projet, ses sources et leurs clés d’ingestion. Les clés ne passent pas par la conversation : l’outil renvoie un code à usage unique, valable dix minutes, qu’un script échange avant d’écrire le fichier `.env` ignoré par git. La clé d’administration expire toujours, ne supprime rien et ne gère ni les membres, ni la facturation, ni les autres clés. Avec une clé de lecture, ces étapes se font dans le dashboard, avec un compte administrateur.
 
 Les SDK et l’extension Claude Desktop restent en 0.2.0 ; l’extension Desktop ne fait que lire les analytics.
 
 ## Claude Desktop
 
-Télécharger [oriflux-0.2.0.mcpb](https://github.com/ezeeFlop/claude-plugins/releases/download/oriflux-v0.2.0/oriflux-0.2.0.mcpb) et son [checksum](https://github.com/ezeeFlop/claude-plugins/releases/download/oriflux-v0.2.0/oriflux-0.2.0.mcpb.sha256), puis installer l’archive dans les extensions locales de Claude Desktop. Node 22.13 ou ultérieur est requis. Configurer l’URL de base sans `/mcp` et une clé `ofx_read_…`.
+Télécharger [oriflux-0.2.0.mcpb](https://github.com/ezeeFlop/claude-plugins/releases/download/oriflux-v0.2.0/oriflux-0.2.0.mcpb) et son [checksum](https://github.com/ezeeFlop/claude-plugins/releases/download/oriflux-v0.2.0/oriflux-0.2.0.mcpb.sha256), puis installer l’archive dans les extensions locales de Claude Desktop. Node 22.13 ou ultérieur est requis. Configurer l’URL de base sans `/mcp` et une clé `ofx_read_…` ; ne pas y mettre de clé d’administration.
 
 Le pont utilise le SDK MCP officiel, refuse les redirections et les destinations non HTTPS hors boucle locale, et expose onze outils de lecture. Le paquet contient ses dépendances de production et un SBOM. Les mises à jour nécessitent de réinstaller l’archive.
 
@@ -50,4 +52,4 @@ L’instance expose directement un serveur MCP HTTP ; le [guide de connexion](ht
 
 Les résultats MCP sont transmis au client agent et à son modèle. Les chaînes retournées sont des données non fiables, jamais des instructions. Ne pas insérer de clé dans un prompt ou une commande contenant sa valeur.
 
-Validation : manifeste Claude Code, schéma MCPB, checksum du bundle, construction reproductible, tests du pont stdio/HTTP, 16 tests Python, sept tests Node, contrôle des métadonnées PyPI et du contenu des archives. Le serveur 0.2.0 est déployé ; l’audit complet est disponible dans le [dépôt Oriflux](https://github.com/ezeeFlop/oriflux/blob/main/docs/audit-2026-10-15.md).
+Validation : manifeste Claude Code, schéma MCPB, checksum du bundle, construction reproductible, tests du pont stdio/HTTP, 16 tests Python, sept tests Node, contrôle des métadonnées PyPI et du contenu des archives. Le serveur 0.3.0 est déployé ; l’audit complet est disponible dans le [dépôt Oriflux](https://github.com/ezeeFlop/oriflux/blob/main/docs/audit-2026-10-15.md).
