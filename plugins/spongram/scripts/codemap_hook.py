@@ -137,7 +137,15 @@ def main(action):
         if after_command:
             # Only a plugin hook receives userConfig secrets. The slash command
             # uses Bash to opt in first, then this scoped hook seeds the map.
-            words = shlex.split(event.get("tool_input", {}).get("command", ""))
+            command = str(event.get("tool_input", {}).get("command") or "")
+            # This runs after EVERY Bash call: any other command leaves at once,
+            # unparsed. Heredocs and stray apostrophes are not valid shlex input.
+            if "codemap-toggle.sh" not in command:
+                return
+            try:
+                words = shlex.split(command)
+            except ValueError:
+                return
             if len(words) != 3 or words[0] != "SPONGRAM_CODEMAP_SKIP_BUILD=1" or words[2] != "on":
                 return
             script = words[1].replace("${CLAUDE_PLUGIN_ROOT}", str(PLUGIN))

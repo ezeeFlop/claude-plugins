@@ -241,6 +241,19 @@ class CodeMapOptions(unittest.TestCase):
             time.sleep(.025)
         self.assertIn("update", self.log.read_text().splitlines())
 
+    def test_every_other_bash_command_leaves_silently(self):
+        script = PLUGIN / "scripts/codemap_hook.py"
+        commands = ["echo l'arbre", "cat <<'EOF'\nit's a heredoc\nEOF", 'echo "open', "", None,
+                    f'echo l\'arbre "{HOOKS}/codemap-toggle.sh" on']
+        for command in commands:
+            with self.subTest(command=command):
+                event = {"cwd": str(self.repo), "tool_input": {"command": command}}
+                result = subprocess.run(["python3", "-Es", str(script), "after-command"],
+                                        input=json.dumps(event), env=self.env, cwd=self.repo,
+                                        text=True, capture_output=True)
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        self.assertFalse((self.base / "connection.env").exists())
+
     def test_following_commands_run_and_survive_removal(self):
         self.git("config", "core.hooksPath", ".custom-hooks")
         hook = self.repo / ".custom-hooks/post-commit"

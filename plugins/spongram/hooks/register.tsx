@@ -50,17 +50,23 @@ function parse(stdout: string, personas: boolean): Status | undefined {
   }
 }
 
+let lastGood: { cwd: string; status: Status } | undefined
 async function readStatus($: EngineInterface, cwd: string, personas: boolean): Promise<Status> {
   try {
     const script = $.plugin.root + '/scripts/project_status.py'
     const result = await $.process.run(['python3', '-Es', script], {
-      cwd, timeoutMs: 2000, env: { CLAUDE_PLUGIN_OPTION_PERSONAS: String(personas) },
+      cwd, timeoutMs: 5000, env: { CLAUDE_PLUGIN_OPTION_PERSONAS: String(personas) },
     })
     const status = result.exitCode === 0 ? parse(result.stdout.trim(), personas) : undefined
-    if (status) return status
+    if (status) {
+      lastGood = { cwd, status }
+      return status
+    }
   } catch {
-    // Surface a missing resolver without reusing another project's status.
+    // A busy machine can miss the deadline: fall through to the last answer.
   }
+  // Only this directory's own last answer, never another project's status.
+  if (lastGood?.cwd === cwd) return lastGood.status
   return { project: '?', state: 'unknown', aliases: [], lang: 'en' }
 }
 
