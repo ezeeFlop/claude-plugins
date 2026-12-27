@@ -149,14 +149,14 @@
     {
       "name": "oriflux",
       "displayName": "Oriflux",
-      "description": "Analytics web, produit et API : périmètres projet, requêtes typées, géographie, funnels, rétention, alertes, insights et Ask selon les permissions ; connexion à votre instance Oriflux.",
+      "description": "Instrumentez un produit depuis son dépôt (web, FastAPI, Express), puis lisez ses analytics web, produit et API : trafic, géographie, funnels, rétention, alertes, insights et Ask selon les permissions, sur votre instance Oriflux.",
       "author": {
         "name": "Sponge Theory",
         "email": "support@sponge-theory.io",
         "url": "https://sponge-theory.io"
       },
       "category": "productivity",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "keywords": [
         "analytics",
         "web-analytics",

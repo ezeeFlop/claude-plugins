@@ -1,4 +1,4 @@
-# Oriflux 0.2.0
+# Oriflux — plugin Claude Code 0.3.0, SDK et extension Desktop 0.2.0
 
 Oriflux réunit les analytics web, produit et API. Cette livraison publie le plugin Claude Code, l’extension Claude Desktop et les SDK d’instrumentation Python et Node dans le catalogue public Sponge Theory.
 
@@ -9,6 +9,12 @@ Oriflux réunit les analytics web, produit et API. Cette livraison publie le plu
 ```
 
 Pour une installation existante : `/plugin marketplace update sponge-theory`, puis mettre à jour le plugin. Renseigner l’URL de l’instance et une clé de lecture dans sa configuration sensible. Le plugin commence par découvrir le périmètre et les outils disponibles. Projet, opérations et expiration restent contrôlés côté serveur.
+
+### Instrumenter un produit (0.3.0)
+
+Dans le dépôt du produit, `/oriflux:onboard` détecte le front et l’API, ajoute l’intégration sur une branche, déclare les variables, vérifie les clés d’ingestion sans enregistrer d’événement, puis contrôle les premiers événements après votre déploiement. Web : HTML, Vite, Next.js et autres bundlers. API : FastAPI, Starlette, Express. Le projet, ses sources et leurs clés se créent dans le dashboard, avec un compte administrateur.
+
+Les SDK et l’extension Claude Desktop restent en 0.2.0 ; l’extension Desktop ne fait que lire les analytics.
 
 ## Claude Desktop
 
