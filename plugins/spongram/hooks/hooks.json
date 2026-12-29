@@ -71,7 +71,7 @@
           {
             "type": "command",
             "if": "Bash(*codemap-toggle.sh* on)",
-            "command": "python3 -Es \"${CLAUDE_PLUGIN_ROOT}/scripts/codemap_hook.py\" after-command"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run-python.sh\" scripts/codemap_hook.py after-command"
           },
           {
             "type": "command",
@@ -105,7 +105,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -Es \"${CLAUDE_PLUGIN_ROOT}/lib/task_recall.py\" claude-code",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run-python.sh\" lib/task_recall.py claude-code",
             "timeout": 8
           }
         ]

@@ -12,6 +12,9 @@
 # Bails out silently (exit 0, no stdout) if anything is missing or slow — never
 # block session startup, even if the network is down or no credentials exist.
 set -u
+SELF_DIR=$(cd "$(dirname "$0")" && pwd) || exit 0
+# Windows (Git Bash) only: see the file. No cost elsewhere.
+case "$OSTYPE" in msys* | cygwin*) . "$SELF_DIR/../lib/python3.sh" ;; esac
 input=$(cat 2>/dev/null || echo '{}')
 
 # Fire on every SessionStart source — startup, resume, clear, compact. The
@@ -27,7 +30,6 @@ cwd=$(printf '%s' "$input" | python3 -c "import json,sys;print(json.load(sys.std
 [ -n "$cwd" ] && [ -d "$cwd" ] || cwd="$PWD"
 
 # Shared project identity used by both client adapters.
-SELF_DIR=$(cd "$(dirname "$0")" && pwd) || exit 0
 project_context=$(python3 "$SELF_DIR/../lib/project_context.py" --client claude-code --cwd "$cwd" 2>/dev/null) || exit 0
 project_slug=$(printf '%s' "$project_context" | python3 -c 'import json,sys;print(json.load(sys.stdin)["project_slug"])')
 repo_owner_name=$(printf '%s' "$project_context" | python3 -c 'import json,sys;print(json.load(sys.stdin)["repo"])')
@@ -99,15 +101,20 @@ case "${LANG:-}${LC_ALL:-}" in fr*|FR*) lang="fr" ;; esac
 
 # Emit additionalContext. Even if episode fetches failed, we still emit the
 # project context block — that's the most important part for proper tagging.
+#
+# The answers go through a file, one JSON value per line: together they can
+# exceed the size of a command line (32 KB on Windows, 1 MB on macOS).
+data=$(mktemp) || exit 0
+trap 'rm -f "$data"' EXIT
+for value in "$project_episodes" "$fallback_episodes" "$global_episodes" "$codemap_minimap" "$persona_json" "$status_json"; do
+  printf '%s\n' "${value//$'\n'/ }"
+done >"$data"
 python3 - "$project_slug" "$repo_owner_name" "$branch" "$cwd" \
-  "$project_episodes" "$fallback_episodes" "$global_episodes" "$codemap_minimap" "$lang" "$persona_json" "$recall_status" \
-  "$status_json" "$SELF_DIR/../lib" <<'PY' 2>/dev/null || exit 0
+  "$data" "$lang" "$recall_status" "$SELF_DIR/../lib" <<'PY' 2>/dev/null || exit 0
 import json, sys
-slug, repo, branch, cwd, proj_raw, fallback_raw, global_raw, minimap_raw, lang = sys.argv[1:10]
-persona_raw = sys.argv[10] if len(sys.argv) > 10 else "{}"
-recall_status = sys.argv[11] if len(sys.argv) > 11 else "none"
-status_raw = sys.argv[12] if len(sys.argv) > 12 else "null"
-lib_dir = sys.argv[13] if len(sys.argv) > 13 else ""
+slug, repo, branch, cwd, data, lang, recall_status, lib_dir = sys.argv[1:9]
+with open(data, encoding="utf-8") as answers:
+    proj_raw, fallback_raw, global_raw, minimap_raw, persona_raw, status_raw = answers.read().split("\n")[:6]
 try:
     counts = json.loads(status_raw)
     counts = counts if isinstance(counts, dict) and isinstance(counts.get("memories"), int) else None

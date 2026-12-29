@@ -37,6 +37,9 @@ set -u
 
 [ -n "${SPONGRAM_NUDGE_DISABLED:-}" ] && exit 0
 
+# Windows (Git Bash) only: see the file. No cost elsewhere.
+case "$OSTYPE" in msys* | cygwin*) . "$(dirname "$0")/../lib/python3.sh" ;; esac
+
 input=$(cat 2>/dev/null || echo '{}')
 
 # Locale for the injected strings: FR when the shell locale is French, else EN.

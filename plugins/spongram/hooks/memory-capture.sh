@@ -29,6 +29,9 @@ set -u
 
 [ -n "${SPONGRAM_CAPTURE_DISABLED:-}" ] && exit 0
 
+# Windows (Git Bash) only: see the file. No cost elsewhere.
+case "$OSTYPE" in msys* | cygwin*) . "$(dirname "$0")/../lib/python3.sh" ;; esac
+
 input=$(cat 2>/dev/null || echo '{}')
 
 # An instance URL left at its manifest default is NOT exported to hooks:
@@ -136,11 +139,13 @@ PY
   auth_args=()
   [ -n "$KEY" ] && auth_args=(-H "Authorization: Bearer $KEY")
 
+  # The body goes through stdin: a long session does not fit in an argument
+  # (32 KB on Windows, 1 MB on macOS), and the capture was lost without a word.
   curl -sS --max-time "${SPONGRAM_CAPTURE_TIMEOUT:-240}" \
     -X POST "${PROXY%/}/v1/memory/distill" \
     -H "Content-Type: application/json" \
     ${auth_args[@]+"${auth_args[@]}"} \
-    --data-binary "$payload" >/dev/null 2>&1 || true
+    --data-binary @- <<<"$payload" >/dev/null 2>&1 || true
 ) >/dev/null 2>&1 &
 
 exit 0

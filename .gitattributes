@@ -1,0 +1,3 @@
+# Git for Windows turns LF into CR LF by default, and bash refuses such scripts.
+*.sh text eol=lf
+*.py text eol=lf
