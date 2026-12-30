@@ -139,6 +139,15 @@ au plus. Un échec : lis `error_message`, corrige la cause, relance une fois.
 - `positioning.main_competitors` : réels, et nommés par la doc ou le
   fondateur ?
 - `weaknesses` : vraies ?
+- `demonstrations.items` : un à trois exemples vrais du produit au travail —
+  ce qu'on lui donne (70 caractères au plus), ce qu'il rend (64 au plus),
+  recopiés d'un test, d'un jeu de données d'exemple ou de la page, jamais
+  écrits pour l'occasion ? Les vidéos s'ouvrent dessus et les posts les
+  citent mot pour mot : c'est le champ qui change le plus les contenus.
+- `stories.items` : un sujet de film par raison d'acheter. Chaque partie du
+  produit a-t-elle le sien, avec la bonne offre et les concurrents qui font
+  le même travail ? Un produit qui fait deux choses et n'en raconte qu'une
+  n'est vendu qu'à moitié.
 
 Propose les corrections à l'utilisateur (avant → après, avec la preuve),
 puis `rayonne_patch_brief` sur les seuls champs concernés.

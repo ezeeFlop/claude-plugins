@@ -552,26 +552,26 @@ wheels = [
 
 [[package]]
 name = "rayonne-codex"
-version = "0.15.0"
+version = "0.16.0"
 source = { virtual = "." }
 dependencies = [
     { name = "rayonne-mcp" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "rayonne-mcp", specifier = "==0.15.0" }]
+requires-dist = [{ name = "rayonne-mcp", specifier = "==0.16.0" }]
 
 [[package]]
 name = "rayonne-mcp"
-version = "0.15.0"
+version = "0.16.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
     { name = "mcp" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/fb/23/2500aee4c096001ff23d3b00f255bc02439c392f6051e0090d6324d74670/rayonne_mcp-0.15.0.tar.gz", hash = "sha256:80ae10abc20fd4aa8c0ff7080f138774ece8c702161db894777163e45d044da2", size = 601560 }
+sdist = { url = "https://files.pythonhosted.org/packages/91/2c/f63cfc81f01879f9831e451351329fe6510e5e3662641f314878f678a49f/rayonne_mcp-0.16.0.tar.gz", hash = "sha256:b88a9d027aeadc7cdedf49a9b9f88e5be3a5ba7517d4d48628ab7e07020d75e5", size = 603399 }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4b/bb/6b9d95fa6aaf88721fb6f9a98f136e5d80f00e1c724a1c67d99bd1e98e15/rayonne_mcp-0.15.0-py3-none-any.whl", hash = "sha256:43f6f7cb234fcd999073eba9019d0dba28c1ad91e6ba3e8f6295ad7ce916c586", size = 87111 },
+    { url = "https://files.pythonhosted.org/packages/eb/53/a8ad623d6a34ac08545584f41af85b0034d2d1bc8d0365aac59a063bb25f/rayonne_mcp-0.16.0-py3-none-any.whl", hash = "sha256:a41ac6fb5cd34dd698bb00a41871c182a04a3c4656c57e4358790a3e986d29af", size = 88381 },
 ]
 
 [[package]]
